@@ -23,7 +23,7 @@ from app.models.org import (
 from app.models.overview import Alert
 from app.models.routing import FallbackPolicy, GrayRelease, Route
 from app.models.security import ContentReview, DataPolicy, GuardrailRule, RiskReport
-from app.models.support import Announcement, Ticket
+from app.models.support import Announcement, Notification, Ticket
 from app.models.system import AlertRule, ApiKey, BrandSetting, NotifyChannel
 from app.models.traffic import CachePolicy, GatewayInstance, Quota, RateLimitRule
 
@@ -65,5 +65,6 @@ __all__ = [
     "AlertRule",
     "ApiKey",
     "Announcement",
+    "Notification",
     "Ticket",
 ]

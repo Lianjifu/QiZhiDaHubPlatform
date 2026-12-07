@@ -41,6 +41,26 @@ class AnnouncementRead(ORMBase):
     updated_at: datetime
 
 
+# ---------------------------------------------------------------- 站内通知
+class NotificationRead(ORMBase):
+    id: str
+    organization_id: str | None = None
+    member_id: str | None = None
+    category: str
+    level: str
+    title: str
+    content: str | None = None
+    source_type: str | None = None
+    source_id: str | None = None
+    payload: dict | None = None
+    is_read: bool
+    read_at: datetime | None = None
+    delivery_status: str | None = None
+    delivered_channels: list | None = None
+    delivery_error: str | None = None
+    created_at: datetime
+
+
 # ---------------------------------------------------------------- 工单
 class TicketCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)

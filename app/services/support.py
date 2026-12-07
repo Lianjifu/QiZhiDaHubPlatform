@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from app.models.support import Announcement, Ticket
 from app.services.base import CrudService, transaction
+from app.services.notification import NotificationService
 
 
 class AnnouncementService(CrudService[Announcement]):
@@ -19,6 +20,16 @@ class AnnouncementService(CrudService[Announcement]):
         if author_id and not announcement.author_id:
             announcement.author_id = author_id
         await self.session.commit()
+
+        await NotificationService(self.session).notify(
+            organization_id=announcement.organization_id,
+            category="announcement",
+            title=announcement.title,
+            content=announcement.content,
+            source_type="announcement",
+            source_id=announcement.id,
+            payload={"publish_type": announcement.publish_type},
+        )
         return announcement
 
 

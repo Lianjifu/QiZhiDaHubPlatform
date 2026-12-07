@@ -84,7 +84,11 @@ async def test_tenant_isolation_and_permission_boundaries(client, session):
 
     # 普通成员只有两个权限点
     me = await client.get("/api/v1/auth/me", headers=member_headers)
-    assert me.json()["data"]["permissions"] == ["overview:read", "system:apikey:read"]
+    assert me.json()["data"]["permissions"] == [
+        "overview:read",
+        "support:notification:read",
+        "system:apikey:read",
+    ]
 
     forbidden = await client.get("/api/v1/org/members", headers=member_headers)
     assert forbidden.status_code == 403

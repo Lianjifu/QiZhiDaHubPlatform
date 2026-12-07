@@ -15,6 +15,7 @@ from app.models.observability import CostRecord, RequestLog
 from app.models.overview import Alert
 from app.models.system import AlertRule
 from app.models.traffic import Quota
+from app.services.notification import NotificationService
 
 LATENCY_SAMPLE_LIMIT = 5000
 MIN_WINDOW_SECONDS = 60
@@ -74,7 +75,31 @@ class AlertEvaluationService:
         )
         self.session.add(alert)
         await self.session.flush()
+        await self._notify(alert)
         return alert
+
+    async def _notify(self, alert: Alert) -> None:
+        """把告警推给有权处理告警的成员，并投递到已配置的通知渠道。"""
+        service = NotificationService(self.session)
+        recipients = await service.member_ids_with_permission("overview:alert:ack")
+        if not recipients:
+            recipients = await service.active_member_ids(alert.organization_id)
+        await service.notify(
+            organization_id=alert.organization_id,
+            category="alert",
+            level=alert.severity,
+            title=alert.title,
+            content=alert.description,
+            source_type="alert",
+            source_id=alert.id,
+            payload={
+                "alert_type": alert.alert_type,
+                "metric_value": alert.metric_value,
+                "threshold": alert.threshold,
+                "fingerprint": alert.fingerprint,
+            },
+            member_ids=recipients,
+        )
 
     async def _metric(
         self, metric: str, organization_id: str | None, since: datetime

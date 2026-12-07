@@ -25,7 +25,7 @@ uv run python -m app.db.seed
 uv run uvicorn app.main:app --reload
 ```
 
-打开 http://127.0.0.1:8000/docs 查看 OpenAPI 文档（101 条路径 / 11 组路由）。
+打开 http://127.0.0.1:8000/docs 查看 OpenAPI 文档（106 条路径 / 11 组路由）。
 
 默认超管账号：`admin` / `Admin@123456`（生产必须改）。
 
@@ -52,7 +52,7 @@ api → service → repository → model
 | `app/api` | 路由、参数解析、鉴权声明 |
 | `app/services` | 业务编排、事务边界、领域规则 |
 | `app/repositories` | 数据访问、租户隔离 |
-| `app/models` | ORM 实体（37 张表） |
+| `app/models` | ORM 实体（38 张表） |
 | `app/schemas` | Pydantic 输入输出契约 |
 | `app/core` | 配置、日志、异常、响应、分页、安全、权限、加密、统计（零内部依赖） |
 | `app/db` | 基类与会话、种子数据 |
@@ -81,7 +81,7 @@ api → service → repository → model
 | 变更与审计 | `/audit` | 审计日志、变更申请与审批 |
 | 组织与账户 | `/org` | 组织、部门、成员、RBAC、订阅账单 |
 | 平台设置 | `/system` | 品牌、通知渠道、告警规则、开放平台密钥 |
-| 运营支持 | `/support` | 公告、工单 |
+| 运营支持 | `/support` | 公告、工单、站内通知 |
 
 ---
 
@@ -99,6 +99,12 @@ api → service → repository → model
 
 **用量 → 成本 → 额度**（入库即算）
 数据面回传调用后，控制面在同一事务内完成：按 `request_id` 幂等去重 → 落调用明细与用量记录 → 按模型目录单价算成本 → 扣减组织/成员/密钥三个维度的额度 → 更新密钥最后使用时间。
+
+**站内通知收件箱**
+告警、公告、订阅到期提醒、内容审核待办统一落 `notifications`，站内记录必生成，邮件 / Webhook / 钉钉 / 飞书 / 企业微信作为附加投递（失败只记录不阻断）。成员通过 `/support/notifications` 查看未读、标记已读。
+
+**账单与用量同源**
+`POST /org/invoices/generate-from-usage` 汇总期间内未出账的 `cost_records` 生成发票草稿，并把成本记录标记为已出账并挂到发票上；账单金额来自实算用量而非人工填写。
 
 **告警规则求值**
 `POST /internal/alert-evaluation` 按规则统计窗口内的指标（`error_rate` / `latency_p95` / `ttft` / `usage` / `cost` / `quota`）并与阈值比较，命中则生成告警。同一时间桶内同一规则不重复告警。
@@ -119,7 +125,9 @@ api → service → repository → model
 | `GET /internal/gateway-config?version=` | 增量拉取配置快照（含上游密钥，仅内网可达） |
 | `POST /internal/gateway-instances/{id}/heartbeat` | 实例心跳 |
 | `POST /internal/usage` | 批量回传用量，幂等去重 |
+| `POST /internal/content-reviews` | 批量回传内容审核结果，幂等去重 |
 | `POST /internal/alert-evaluation` | 触发告警求值 |
+| `POST /internal/subscription-check` | 订阅生命周期巡检 |
 
 内部接口使用 `X-Gateway-Token` 头鉴权，不出现在对外 OpenAPI 文档中。
 
@@ -128,7 +136,7 @@ api → service → repository → model
 ## 测试与验证
 
 ```bash
-uv run pytest -q        # 22 个用例
+uv run pytest -q        # 28 个用例
 uv run ruff check app tests
 ```
 

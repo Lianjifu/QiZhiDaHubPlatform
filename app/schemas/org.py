@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -257,6 +257,14 @@ class InvoiceCreate(BaseModel):
     currency: str = "CNY"
     period_start: datetime
     period_end: datetime
+
+
+class InvoiceGenerateRequest(BaseModel):
+    """按期间用量生成发票。"""
+
+    period_start: date
+    period_end: date
+    tax_rate: float = Field(default=0.0, ge=0, le=1)
 
 
 class InvoiceUpdate(BaseModel):

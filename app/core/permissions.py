@@ -91,6 +91,7 @@ _PERMISSION_ROWS: tuple[tuple[str, str, str], ...] = (
     # 运营支持
     ("support:announcement:read", "查看公告", "support"),
     ("support:announcement:write", "编辑公告", "support"),
+    ("support:notification:read", "查看站内通知", "support"),
     ("support:ticket:read", "查看工单", "support"),
     ("support:ticket:write", "处理工单", "support"),
 )
@@ -154,7 +155,7 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
     ),
     "operator": _expand(("overview:", "catalog:", "routing:", "traffic:", "observability:")),
     "auditor": _expand(("security:", "audit:", "observability:")),
-    "member": ["overview:read", "system:apikey:read"],
+    "member": ["overview:read", "system:apikey:read", "support:notification:read"],
 }
 
 # 审计员只读：移除写权限

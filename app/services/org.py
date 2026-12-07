@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import re
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BusinessError, ConflictError, NotFoundError
 from app.core.pagination import PageParams
 from app.core.security import hash_password
+from app.models.observability import CostRecord
 from app.models.org import (
     Department,
     Invoice,
@@ -25,7 +26,14 @@ from app.models.org import (
     RolePermission,
     Subscription,
 )
+from app.models.support import Notification
 from app.services.base import CrudService, transaction
+from app.services.notification import NotificationService
+
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite 不保存时区信息，读回的 datetime 是 naive 的，按 UTC 补齐后再比较。"""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 async def _username_taken(session: AsyncSession, username: str) -> bool:
@@ -257,6 +265,67 @@ class SubscriptionService(CrudService[Subscription]):
     search_fields = ()
     not_found_message = "订阅不存在"
 
+    async def check_renewals(self) -> dict[str, int]:
+        """订阅生命周期巡检。
+
+        到期未续费的置为 expired 并通知；临近到期（renew_remind_days 内）的
+        发一次续费提醒，同一订阅不重复提醒。
+        """
+        now = datetime.now(UTC)
+        stmt = select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.is_deleted.is_(False),
+        )
+        subscriptions = list((await self.session.execute(stmt)).scalars().all())
+        notifications = NotificationService(self.session)
+        expired = 0
+        reminded = 0
+
+        for subscription in subscriptions:
+            end_at = _as_utc(subscription.end_at)
+            if end_at <= now:
+                subscription.status = "expired"
+                expired += 1
+                await notifications.notify(
+                    organization_id=subscription.organization_id,
+                    category="subscription",
+                    level="warning",
+                    title="订阅已到期",
+                    content="订阅到期未续费，相关服务已停止，请尽快续费。",
+                    source_type="subscription",
+                    source_id=subscription.id,
+                    member_ids=await notifications.member_ids_with_permission("org:billing:write"),
+                )
+                continue
+
+            days_left = (end_at - now).days
+            if days_left > subscription.renew_remind_days:
+                continue
+            already = await self.session.scalar(
+                select(func.count(Notification.id)).where(
+                    Notification.organization_id == subscription.organization_id,
+                    Notification.category == "subscription",
+                    Notification.source_id == subscription.id,
+                    Notification.is_deleted.is_(False),
+                )
+            )
+            if already:
+                continue
+            await notifications.notify(
+                organization_id=subscription.organization_id,
+                category="subscription",
+                level="info",
+                title="订阅即将到期",
+                content=f"订阅将在 {days_left} 天后到期，请及时续费。",
+                source_type="subscription",
+                source_id=subscription.id,
+                member_ids=await notifications.member_ids_with_permission("org:billing:write"),
+            )
+            reminded += 1
+
+        await self.session.commit()
+        return {"expired": expired, "reminded": reminded}
+
     async def renew(self, entity_id: str, months: int | None = None) -> Subscription:
         subscription = await self.get(entity_id)
         plan = await self.session.get(Plan, subscription.plan_id)
@@ -288,6 +357,60 @@ class InvoiceService(CrudService[Invoice]):
         data["invoice_no"] = f"INV{datetime.now(UTC):%Y%m%d}{uuid4().hex[:8].upper()}"
         async with transaction(self.session):
             return await self.repo.create(**data)
+
+    async def generate_from_usage(
+        self,
+        organization_id: str,
+        period_start: date,
+        period_end: date,
+        tax_rate: float = 0.0,
+    ) -> Invoice:
+        """按期间汇总未出账的成本记录，生成发票草稿并把成本记录标记为已出账。
+
+        发票金额来自 `cost_records` 实算金额，不再靠人工填写，账单与用量同源。
+        """
+        sub_stmt = (
+            select(Subscription)
+            .where(
+                Subscription.organization_id == organization_id,
+                Subscription.is_deleted.is_(False),
+            )
+            .order_by(Subscription.end_at.desc())
+        )
+        subscription = (await self.session.execute(sub_stmt)).scalars().first()
+        if subscription is None:
+            raise BusinessError("组织没有订阅记录，无法生成发票")
+
+        cost_stmt = select(CostRecord).where(
+            CostRecord.organization_id == organization_id,
+            CostRecord.billing_status == "unbilled",
+            CostRecord.stat_date >= period_start,
+            CostRecord.stat_date <= period_end,
+            CostRecord.is_deleted.is_(False),
+        )
+        records = list((await self.session.execute(cost_stmt)).scalars().all())
+        if not records:
+            raise BusinessError("所选期间没有未出账的成本记录")
+
+        amount = round(sum(record.amount for record in records), 2)
+        tax_amount = round(amount * tax_rate, 2)
+        invoice = await self.create_entity(
+            {
+                "subscription_id": subscription.id,
+                "amount": amount,
+                "tax_amount": tax_amount,
+                "currency": "CNY",
+                "status": "draft",
+                "period_start": datetime.combine(period_start, time.min),
+                "period_end": datetime.combine(period_end, time.max),
+            }
+        )
+        invoice.organization_id = organization_id
+        async with transaction(self.session):
+            for record in records:
+                record.billing_status = "billed"
+                record.invoice_id = invoice.id
+        return invoice
 
     async def issue(self, entity_id: str) -> Invoice:
         invoice = await self.get(entity_id)

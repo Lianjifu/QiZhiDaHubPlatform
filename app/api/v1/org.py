@@ -11,6 +11,7 @@ from app.schemas.org import (
     DepartmentRead,
     DepartmentUpdate,
     InvoiceCreate,
+    InvoiceGenerateRequest,
     InvoiceRead,
     InvoiceUpdate,
     MemberCreate,
@@ -288,6 +289,25 @@ async def void_invoice(
 ):
     service = InvoiceService(session, user.organization_id, cross_tenant=user.is_super_admin)
     entity = await service.void(invoice_id)
+    return ok(InvoiceRead.model_validate(entity))
+
+
+@invoices_router.post(
+    "/generate-from-usage", response_model=ApiResponse[InvoiceRead], summary="按用量生成发票"
+)
+async def generate_invoice_from_usage(
+    payload: InvoiceGenerateRequest,
+    session: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("org:billing:write")),
+):
+    """汇总期间内未出账的成本记录生成发票草稿，账单与用量同源。"""
+    service = InvoiceService(session, user.organization_id, cross_tenant=user.is_super_admin)
+    entity = await service.generate_from_usage(
+        user.organization_id,
+        payload.period_start,
+        payload.period_end,
+        payload.tax_rate,
+    )
     return ok(InvoiceRead.model_validate(entity))
 
 

@@ -21,6 +21,8 @@ from app.models.routing import FallbackPolicy, Route
 from app.models.security import GuardrailRule
 from app.models.traffic import CachePolicy, GatewayInstance, Quota, RateLimitRule
 from app.schemas.internal import (
+    ContentReviewBatch,
+    ContentReviewIngestResult,
     GatewayConfigResponse,
     HeartbeatPayload,
     HeartbeatResult,
@@ -28,6 +30,8 @@ from app.schemas.internal import (
     UsageIngestResult,
 )
 from app.services.alerts import AlertEvaluationService
+from app.services.org import SubscriptionService
+from app.services.security import ContentReviewService
 from app.services.usage import UsageIngestService
 
 router = APIRouter(prefix="/internal", tags=["数据面内部接口"], include_in_schema=False)
@@ -234,6 +238,33 @@ async def ingest_usage(
     """按 request_id 幂等入库，并同步计算成本、扣减额度。"""
     accepted, duplicated = await UsageIngestService(session).ingest(payload.items)
     return ok(UsageIngestResult(accepted=accepted, duplicated=duplicated))
+
+
+@router.post(
+    "/content-reviews",
+    response_model=ApiResponse[ContentReviewIngestResult],
+    summary="批量回传内容审核结果",
+)
+async def ingest_content_reviews(
+    payload: ContentReviewBatch,
+    session: AsyncSession = Depends(get_db),
+    _token: str = Depends(require_internal_token),
+):
+    """数据面回传护栏/内容审核结果，按 request_id + 阶段 + 来源幂等去重。"""
+    accepted, duplicated = await ContentReviewService(session).ingest(
+        [item.model_dump() for item in payload.items]
+    )
+    return ok(ContentReviewIngestResult(accepted=accepted, duplicated=duplicated))
+
+
+@router.post("/subscription-check", response_model=ApiResponse[dict], summary="订阅生命周期巡检")
+async def check_subscriptions(
+    session: AsyncSession = Depends(get_db),
+    _token: str = Depends(require_internal_token),
+):
+    """巡检到期订阅：置为过期并对临近到期订阅发续费提醒。供定时任务调用。"""
+    result = await SubscriptionService(session).check_renewals()
+    return ok(result)
 
 
 @router.post("/alert-evaluation", response_model=ApiResponse[dict], summary="触发告警规则求值")

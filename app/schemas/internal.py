@@ -53,6 +53,31 @@ class HeartbeatResult(BaseModel):
     heartbeat_at: datetime
 
 
+class ContentReviewItem(BaseModel):
+    """数据面回传的单条内容审核结果。"""
+
+    organization_id: str | None = None
+    source_type: str = "prompt"
+    source_id: str | None = None
+    request_id: str | None = None
+    stage: str = "pre"
+    provider_id: str | None = None
+    model_id: str | None = None
+    risk_category: str | None = None
+    risk_level: str = "low"
+    matched_rules: list[dict] = Field(default_factory=list)
+    action: str = "pass"
+
+
+class ContentReviewBatch(BaseModel):
+    items: list[ContentReviewItem] = Field(default_factory=list)
+
+
+class ContentReviewIngestResult(BaseModel):
+    accepted: int
+    duplicated: int
+
+
 class GatewayConfigResponse(BaseModel):
     config_version: int
     generated_at: datetime
