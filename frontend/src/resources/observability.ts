@@ -100,6 +100,7 @@ export const costRecordsResource: ResourceDef = {
     { prop: 'amount', label: '金额', width: 130, type: 'money' },
     { prop: 'currency', label: '币种', width: 80 },
     { prop: 'billing_status', label: '出账状态', width: 110, type: 'tag', dict: STATUS_DICT },
+    { prop: 'invoice_id', label: '所属发票 ID', width: 220 },
     { prop: 'created_at', label: '创建时间', width: 170, type: 'datetime' },
   ],
 }

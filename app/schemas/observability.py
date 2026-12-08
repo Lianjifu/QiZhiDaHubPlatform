@@ -63,6 +63,7 @@ class CostRecordRead(ORMBase):
     currency: str
     stat_date: date
     billing_status: str
+    invoice_id: str | None = None
     created_at: datetime
 
 

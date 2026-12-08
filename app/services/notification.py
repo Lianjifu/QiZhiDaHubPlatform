@@ -7,6 +7,7 @@
 
 import asyncio
 import smtplib
+import time
 from datetime import UTC, datetime
 from email.message import EmailMessage
 
@@ -24,6 +25,8 @@ from app.services.base import CrudService, transaction
 logger = get_logger("app.notification")
 
 DELIVERY_TIMEOUT_SECONDS = 5.0
+# 一次事件投递的总预算：渠道再多、业务请求也不会被拖长
+DISPATCH_BUDGET_SECONDS = 5.0
 WEBHOOK_CHANNELS = ("webhook", "dingtalk", "feishu", "wecom")
 
 
@@ -115,6 +118,12 @@ class NotificationService(CrudService[Notification]):
 
     # ------------------------------------------------------------ 投递
     async def dispatch(self, notifications: list[Notification]) -> None:
+        """把事件投递到组织级通知渠道。
+
+        渠道是组织级运维通道（邮件组、Webhook、群机器人），同一事件对每个渠道
+        只投递一次——按收件人逐条重发既会刷屏，也会把不可达渠道的等待时间
+        乘以收件人数量。投递有硬超时，不可达的渠道不会拖住业务请求。
+        """
         if not notifications:
             return
         channels = await self.active_channels(notifications[0].organization_id)
@@ -124,18 +133,28 @@ class NotificationService(CrudService[Notification]):
             await self.session.commit()
             return
 
+        representative = notifications[0]
+        delivered: list[str] = []
+        errors: list[str] = []
+        deadline = time.monotonic() + DISPATCH_BUDGET_SECONDS
+        for channel in channels:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                errors.append(f"{channel.name}: 投递预算用尽，未尝试")
+                continue
+            try:
+                await asyncio.wait_for(
+                    self._deliver(channel, representative),
+                    timeout=min(remaining, DELIVERY_TIMEOUT_SECONDS),
+                )
+                delivered.append(channel.name)
+            except Exception as exc:
+                errors.append(f"{channel.name}: {exc}")
+                logger.warning(
+                    "通知投递失败", extra={"channel": channel.name, "error": str(exc)}
+                )
+
         for notification in notifications:
-            delivered: list[str] = []
-            errors: list[str] = []
-            for channel in channels:
-                try:
-                    await self._deliver(channel, notification)
-                    delivered.append(channel.name)
-                except Exception as exc:
-                    errors.append(f"{channel.name}: {exc}")
-                    logger.warning(
-                        "通知投递失败", extra={"channel": channel.name, "error": str(exc)}
-                    )
             notification.delivered_channels = delivered
             notification.delivery_error = "; ".join(errors) or None
             if delivered and errors:

@@ -77,10 +77,6 @@ class ChangeRequestService(CrudService[ChangeRequest]):
         {"id", "organization_id", "is_deleted", "created_at", "updated_at", "secret_cipher"}
     )
 
-    _FORBIDDEN_FIELDS = frozenset(
-        {"id", "organization_id", "is_deleted", "created_at", "updated_at", "secret_cipher"}
-    )
-
     async def submit(self, data: dict, applicant_id: str) -> ChangeRequest:
         async with transaction(self.session):
             return await self.repo.create(**data, applicant_id=applicant_id, status="pending")

@@ -4,6 +4,7 @@
 """
 
 from datetime import UTC, date, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
@@ -244,3 +245,125 @@ async def test_notification_inbox_read_flow(client, session):
 
     count = await client.get("/api/v1/support/notifications/unread-count", headers=headers)
     assert count.json()["data"]["count"] == 0
+
+
+async def test_unreachable_channel_does_not_block_business_request(session, client, auth_headers):
+    """外部渠道不可达时，投递必须有硬超时，且不随收件人人数放大。
+
+    渠道是组织级通道：同一事件对每个渠道只投递一次。
+    """
+    import time
+
+    from app.models.org import Member
+    from app.models.system import NotifyChannel
+
+    org = await _demo_org(session)
+    session.add(
+        NotifyChannel(
+            organization_id=org.id,
+            name="不可达渠道",
+            channel_type="webhook",
+            config={"url": "http://10.255.255.1/hook"},
+            status="active",
+        )
+    )
+    # 多加几个收件人：等待时间不应随收件人人数线性放大
+    for index in range(3):
+        session.add(
+            Member(
+                organization_id=org.id,
+                username=f"delivery-probe-{index}",
+                email=f"delivery-probe-{index}@example.com",
+                display_name=f"投递探针{index}",
+                status="active",
+                password_hash="x",
+            )
+        )
+    await session.commit()
+
+    started = time.monotonic()
+    response = await client.post(
+        "/api/v1/support/announcements",
+        json={"title": "超时验证公告", "content": "内容", "publish_type": "notice"},
+        headers=auth_headers,
+    )
+    elapsed = time.monotonic() - started
+
+    assert response.status_code == 201, response.text
+    assert elapsed < 15, f"公告发布被通知投递拖住，耗时 {elapsed:.1f}s"
+
+
+async def test_role_permission_ids_echo_in_catalog_order(client, session, auth_headers):
+    """角色已分配权限可回显，且顺序与权限码表一致（前端勾选回显依赖）。"""
+    from app.models.org import Permission, Role, RolePermission
+
+    org = await _demo_org(session)
+    role = Role(code=f"echo-role-{uuid4().hex[:6]}", name="回显角色", organization_id=org.id)
+    session.add(role)
+    await session.flush()
+    permissions = (
+        await session.execute(select(Permission).order_by(Permission.module, Permission.code).limit(3))
+    ).scalars().all()
+    for permission in permissions:
+        session.add(RolePermission(role_id=role.id, permission_id=permission.id))
+    await session.commit()
+
+    response = await client.get(f"/api/v1/org/roles/{role.id}/permissions", headers=auth_headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["permission_ids"] == [p.id for p in permissions]
+
+
+async def test_cost_records_expose_invoice_link(client, session, auth_headers):
+    """成本记录要能看出挂在哪张发票上（出账链路可核对）。"""
+    from datetime import date as date_cls
+
+    from app.models.observability import CostRecord
+    from app.models.org import Plan, Subscription
+
+    org = await _demo_org(session)
+    plan = (await session.execute(select(Plan))).scalars().first()
+    subscription = Subscription(
+        organization_id=org.id,
+        plan_id=plan.id,
+        status="active",
+        billing_cycle="monthly",
+        start_at=datetime.now(UTC) - timedelta(days=5),
+        end_at=datetime.now(UTC) + timedelta(days=25),
+        auto_renew=False,
+        renew_remind_days=7,
+    )
+    session.add(subscription)
+    session.add(
+        CostRecord(
+            organization_id=org.id,
+            cost_type="token",
+            quantity=100,
+            unit="token",
+            unit_price=0.01,
+            amount=1.0,
+            currency="CNY",
+            stat_date=date_cls.today(),
+            billing_status="unbilled",
+        )
+    )
+    await session.commit()
+
+    generated = await client.post(
+        "/api/v1/org/invoices/generate-from-usage",
+        json={
+            "period_start": str(date_cls.today() - timedelta(days=1)),
+            "period_end": str(date_cls.today()),
+            "tax_rate": 0.0,
+        },
+        headers=auth_headers,
+    )
+    assert generated.status_code in (200, 201), generated.text
+    invoice_id = generated.json()["data"]["id"]
+
+    listed = await client.get(
+        "/api/v1/observability/cost-records?page=1&page_size=50", headers=auth_headers
+    )
+    assert listed.status_code == 200, listed.text
+    linked = [c for c in listed.json()["data"]["items"] if c.get("invoice_id") == invoice_id]
+    assert linked, "成本记录没有暴露 invoice_id，前端无法核对出账归属"
+    assert linked[0]["billing_status"] == "billed"

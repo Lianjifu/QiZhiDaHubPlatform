@@ -45,7 +45,24 @@ npm run dev        # http://127.0.0.1:5173 ，/api 已代理到后端 8000
 
 **核心约定**：新增一个标准资源只写一份 `ResourceDef` 描述符（列、表单字段、权限点、额外操作），`CrudPage.vue` 负责渲染——与后端 `build_crud_router` 生成器一一对应。前端不重复后端规则：状态机、计价、限额、审批流转以后端返回为准。
 
-**质量门禁**：`npm run lint` + `npm run typecheck` + `npm run test`（28 个用例）+ `npm run build` 全绿方可提交。
+**质量门禁**：`npm run lint` + `npm run typecheck` + `npm run test`（29 个用例）+ `npm run build` 全绿方可提交。
+
+---
+
+## 校验脚本
+
+| 脚本 | 作用 |
+|---|---|
+| `scripts/verify_data_flow.py` | **全链路数据流校验**：按前端页面的调用顺序走一遍「登录 → 10 个业务域 → 跨模块链路」，共 103 项断言。可指向 Vite 代理地址以验证前端实际走的链路 |
+| `scripts/check_frontend_contract.py` | **前后端字段契约校验**：把前端资源描述符的表单字段与后端 OpenAPI 的创建/更新请求体逐条比对，拦截「后端必填前端没有」与「前端字段后端不认」 |
+
+```bash
+# 起后端与前端后，跑全链路校验（走前端代理）
+python scripts/verify_data_flow.py http://127.0.0.1:5173/api/v1
+
+# 字段契约校验（静态，不需要起服务）
+python scripts/check_frontend_contract.py
+```
 
 ---
 
@@ -154,7 +171,7 @@ api → service → repository → model
 ## 测试与验证
 
 ```bash
-uv run pytest -q        # 30 个用例
+uv run pytest -q        # 33 个用例
 uv run ruff check app tests
 ```
 

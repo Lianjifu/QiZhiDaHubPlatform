@@ -245,9 +245,17 @@ class RoleService(CrudService[Role]):
         await self.session.flush()
 
     async def role_permission_ids(self, role_id: str) -> list[str]:
-        """角色已关联的权限点 ID。前端配权限时用于回显勾选项。"""
+        """角色已关联的权限点 ID。前端配权限时用于回显勾选项。
+
+        按权限码表的顺序返回（模块 + 权限码），前端勾选列表与回显顺序一致。
+        """
         await self.get(role_id)
-        stmt = select(RolePermission.permission_id).where(RolePermission.role_id == role_id)
+        stmt = (
+            select(RolePermission.permission_id)
+            .join(Permission, Permission.id == RolePermission.permission_id)
+            .where(RolePermission.role_id == role_id)
+            .order_by(Permission.module, Permission.code)
+        )
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def list_permissions(self) -> list[Permission]:
