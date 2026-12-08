@@ -171,3 +171,151 @@
   --el-disabled-text-color: var(--text-muted);
   --el-disabled-border-color: var(--border);
 }
+
+/**
+ * 深色主题。
+ *
+ * 取值来自「数字伙伴平台」的 `:root.dark`，保持同一套设计语言：底色压深、
+ * 表面提亮一档、描边改半透明白、主色提亮。Element Plus 暗色包用 `html.dark`
+ * 选择器，会把主色改回默认蓝，因此这里用更高优先级的 `:root.dark` 再声明一套。
+ */
+:root.dark {
+  /* ---------------------------------------------------------- 品牌（靛紫） */
+  --brand: #6366f1;
+  --brand-hover: #4f46e5;
+  --brand-active: #4338ca;
+  --brand-light: rgb(99 102 241 / 15%);
+  --brand-50: rgb(99 102 241 / 12%);
+  --brand-100: rgb(99 102 241 / 18%);
+  --brand-200: rgb(99 102 241 / 26%);
+  --brand-300: #a5b4fc;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #6366f1;
+  --brand-700: #4f46e5;
+  --brand-800: #4338ca;
+
+  /* ---------------------------------------------------------- 中性 */
+  --bg: #0a0e1a;
+  --bg-elevated: #0f1525;
+  --bg-hover: #1a2138;
+  --surface-1: #131a2d;
+  --surface-2: #1a2138;
+  --surface-3: #232c47;
+  --border: #2a3654;
+  --border-strong: #3a4870;
+
+  /* ---------------------------------------------------------- 文字 */
+  --text: #e8edf7;
+  --text-secondary: #c0c9de;
+  --text-muted: #8896b3;
+
+  /* ---------------------------------------------------------- SaaS 阴影描边 */
+  --saas-ring: 0 0 0 1px rgb(255 255 255 / 8%);
+  --saas-ring-hover: 0 0 0 1px rgb(255 255 255 / 14%);
+  --saas-ring-focus: 0 0 0 1px rgb(255 255 255 / 18%), 0 0 0 4px rgb(255 255 255 / 6%);
+  --saas-elev-1: 0 1px 2px rgb(0 0 0 / 20%);
+  --saas-elev-2: 0 2px 10px rgb(0 0 0 / 28%);
+  --saas-elev-focus: 0 6px 20px rgb(0 0 0 / 35%);
+  --saas-divider: inset 0 1px 0 rgb(255 255 255 / 8%);
+  --card-shadow: 0 10px 30px rgb(0 0 0 / 28%);
+  --card-shadow-hover: 0 18px 40px rgb(0 0 0 / 40%);
+
+  /* ---------------------------------------------------------- 玻璃壳层 */
+  --glass-bg: rgb(15 21 37 / 72%);
+  --glass-border: rgb(42 54 84 / 75%);
+  --glass-blur: 16px;
+
+  /* ---------------------------------------------------------- 状态色 */
+  --success: #34d399;
+  --success-bg: rgb(16 185 129 / 16%);
+  --success-fg: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-bg: rgb(245 158 11 / 16%);
+  --warning-fg: #fcd34d;
+  --danger: #f87171;
+  --danger-bg: rgb(248 113 113 / 16%);
+  --danger-fg: #fca5a5;
+  --info: #38bdf8;
+  --info-bg: rgb(56 189 248 / 16%);
+  --info-fg: #7dd3fc;
+  --purple: #a78bfa;
+  --purple-bg: rgb(167 139 250 / 16%);
+  --purple-fg: #c4b5fd;
+
+  /* ---------------------------------------------------------- 图表语义色 */
+  --chart-grid: #2a3654;
+  --chart-success: #34d399;
+  --chart-info: #38bdf8;
+  --chart-purple: #a78bfa;
+  --chart-warning: #fbbf24;
+  --chart-neutral: #64748b;
+
+  /* ---------------------------------------------------------- Element Plus 暗色映射 */
+  --el-color-primary: var(--brand);
+  --el-color-primary-light-3: var(--brand-400);
+  --el-color-primary-light-5: var(--brand-300);
+  --el-color-primary-light-7: var(--brand-200);
+  --el-color-primary-light-8: var(--brand-100);
+  --el-color-primary-light-9: var(--brand-50);
+  --el-color-primary-dark-2: var(--brand-active);
+
+  --el-color-success: var(--success);
+  --el-color-warning: var(--warning);
+  --el-color-danger: var(--danger);
+  --el-color-error: var(--danger);
+  --el-color-info: var(--info);
+
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-muted);
+  --el-text-color-disabled: var(--text-muted);
+
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--border);
+  --el-border-color-extra-light: var(--surface-2);
+  --el-border-color-dark: var(--border-strong);
+  --el-border-color-darker: var(--border-strong);
+
+  --el-bg-color: var(--bg);
+  --el-bg-color-page: var(--bg-elevated);
+  --el-bg-color-overlay: var(--surface-1);
+  --el-card-bg-color: var(--surface-1);
+
+  --el-fill-color: var(--surface-3);
+  --el-fill-color-light: var(--surface-2);
+  --el-fill-color-lighter: var(--surface-2);
+  --el-fill-color-blank: var(--bg);
+  --el-fill-color-dark: var(--surface-3);
+  --el-fill-color-darker: var(--surface-3);
+  --el-fill-color-extra-light: var(--surface-2);
+
+  --el-mask-color: rgb(2 6 23 / 55%);
+  --el-mask-color-extra-light: rgb(2 6 23 / 30%);
+
+  --el-disabled-bg-color: var(--surface-2);
+  --el-disabled-text-color: var(--text-muted);
+  --el-disabled-border-color: var(--border);
+
+  /* 表格：Element Plus 暗色包不含这些变量，这里补齐 */
+  --el-table-border-color: var(--border);
+  --el-table-header-bg-color: var(--surface-2);
+  --el-table-header-text-color: var(--text-muted);
+  --el-table-row-hover-bg-color: var(--bg-hover);
+  --el-table-tr-bg-color: transparent;
+  --el-table-text-color: var(--text);
+
+  /* 空态 */
+  --el-empty-fill-color-0: var(--surface-2);
+  --el-empty-fill-color-1: var(--surface-2);
+  --el-empty-fill-color-2: var(--surface-2);
+  --el-empty-fill-color-3: var(--surface-2);
+  --el-empty-fill-color-4: var(--surface-2);
+  --el-empty-fill-color-5: var(--surface-2);
+  --el-empty-fill-color-6: var(--surface-2);
+  --el-empty-fill-color-7: var(--surface-2);
+  --el-empty-fill-color-8: var(--surface-2);
+  --el-empty-fill-color-9: var(--surface-2);
+}

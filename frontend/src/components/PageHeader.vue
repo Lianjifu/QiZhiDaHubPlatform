@@ -41,5 +41,18 @@ defineProps<{ title: string; description?: string }>()
   align-items: center;
   gap: var(--space-2);
   flex: none;
+  flex-wrap: wrap;
+}
+/* 窄屏：标题与操作区上下排，操作按钮可换行 */
+@media (max-width: 767px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .page-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 </style>

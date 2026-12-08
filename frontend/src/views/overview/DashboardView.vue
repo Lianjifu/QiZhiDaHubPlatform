@@ -13,19 +13,17 @@ import BaseChart from '@/views/overview/components/BaseChart.vue'
 import { httpGet, httpPage } from '@/api/client'
 import { SEVERITY_DICT } from '@/utils/dict'
 import { formatCount, formatDuration, formatMoney, formatPercent } from '@/utils/format'
-import {
-  CHART_COLORS,
-  axisLabelStyle,
-  legendTextStyle,
-  splitLineStyle,
-} from '@/utils/chart'
+import { axisLabelStyle, chartColors, legendTextStyle, splitLineStyle } from '@/utils/chart'
+import { useAppStore } from '@/stores/app'
 import type { AlertItem, DashboardSummary, TrendPoint, TrendResponse } from '@/resources/overview'
 
+const app = useAppStore()
+
 /** 告警级别对应的图表配色，与 el-tag 保持一致。 */
-const SEVERITY_COLORS: Record<string, string> = {
-  info: CHART_COLORS.neutral,
-  warning: CHART_COLORS.warning,
-  critical: CHART_COLORS.danger,
+function severityColor(severity: string, palette: ReturnType<typeof chartColors>): string {
+  if (severity === 'critical') return palette.danger
+  if (severity === 'warning') return palette.warning
+  return palette.neutral
 }
 
 const loading = ref(false)
@@ -123,30 +121,32 @@ const tokenMap = computed<Map<string, number>>(
   () => new Map(tokenSeries.value.map((point) => [point.date, point.value])),
 )
 
-const trendOption = computed<EChartsOption>(() => ({
+const trendOption = computed<EChartsOption>(() => {
+  const palette = chartColors(app.isDark)
+  return {
   tooltip: { trigger: 'axis' },
-  legend: { data: ['调用量', 'Token 消耗'], bottom: 0, textStyle: legendTextStyle },
+  legend: { data: ['调用量', 'Token 消耗'], bottom: 0, textStyle: legendTextStyle(app.isDark) },
   grid: { left: 56, right: 60, top: 40, bottom: 56 },
   xAxis: {
     type: 'category',
     data: trendDates.value,
-    axisLabel: { hideOverlap: true, ...axisLabelStyle },
-    axisLine: { lineStyle: { color: CHART_COLORS.grid } },
+    axisLabel: { hideOverlap: true, ...axisLabelStyle(app.isDark) },
+    axisLine: { lineStyle: { color: palette.grid } },
   },
   yAxis: [
     {
       type: 'value',
       name: '调用量',
       minInterval: 1,
-      nameTextStyle: axisLabelStyle,
-      axisLabel: axisLabelStyle,
-      splitLine: splitLineStyle,
+      nameTextStyle: axisLabelStyle(app.isDark),
+      axisLabel: axisLabelStyle(app.isDark),
+      splitLine: splitLineStyle(app.isDark),
     },
     {
       type: 'value',
       name: 'Token',
-      nameTextStyle: axisLabelStyle,
-      axisLabel: axisLabelStyle,
+      nameTextStyle: axisLabelStyle(app.isDark),
+      axisLabel: axisLabelStyle(app.isDark),
       splitLine: { show: false },
     },
   ],
@@ -154,7 +154,7 @@ const trendOption = computed<EChartsOption>(() => ({
     {
       name: '调用量',
       type: 'bar',
-      itemStyle: { color: CHART_COLORS.brand, borderRadius: [4, 4, 0, 0] },
+      itemStyle: { color: palette.brand, borderRadius: [4, 4, 0, 0] },
       data: trendDates.value.map((date) => callMap.value.get(date) ?? 0),
     },
     {
@@ -162,16 +162,19 @@ const trendOption = computed<EChartsOption>(() => ({
       type: 'line',
       yAxisIndex: 1,
       smooth: true,
-      itemStyle: { color: CHART_COLORS.info },
-      lineStyle: { color: CHART_COLORS.info },
-      areaStyle: { color: CHART_COLORS.info, opacity: 0.08 },
+      itemStyle: { color: palette.info },
+      lineStyle: { color: palette.info },
+      areaStyle: { color: palette.info, opacity: 0.08 },
       data: trendDates.value.map((date) => tokenMap.value.get(date) ?? 0),
     },
   ],
-}))
+  }
+})
 
 /** 单次调用的平均 Token 消耗。 */
-const avgTokensOption = computed<EChartsOption>(() => ({
+const avgTokensOption = computed<EChartsOption>(() => {
+  const palette = chartColors(app.isDark)
+  return {
   tooltip: {
     trigger: 'axis',
     valueFormatter: (value) => (value === null || value === undefined ? '-' : String(value)),
@@ -180,24 +183,24 @@ const avgTokensOption = computed<EChartsOption>(() => ({
   xAxis: {
     type: 'category',
     data: trendDates.value,
-    axisLabel: { hideOverlap: true, ...axisLabelStyle },
-    axisLine: { lineStyle: { color: CHART_COLORS.grid } },
+    axisLabel: { hideOverlap: true, ...axisLabelStyle(app.isDark) },
+    axisLine: { lineStyle: { color: palette.grid } },
   },
   yAxis: {
     type: 'value',
     name: 'Token/次',
-    nameTextStyle: axisLabelStyle,
-    axisLabel: axisLabelStyle,
-    splitLine: splitLineStyle,
+    nameTextStyle: axisLabelStyle(app.isDark),
+    axisLabel: axisLabelStyle(app.isDark),
+    splitLine: splitLineStyle(app.isDark),
   },
   series: [
     {
       name: '单次调用平均 Token',
       type: 'line',
       smooth: true,
-      itemStyle: { color: CHART_COLORS.warning },
-      lineStyle: { color: CHART_COLORS.warning },
-      areaStyle: { color: CHART_COLORS.warning, opacity: 0.1 },
+      itemStyle: { color: palette.warning },
+      lineStyle: { color: palette.warning },
+      areaStyle: { color: palette.warning, opacity: 0.1 },
       data: trendDates.value.map((date) => {
         const calls = callMap.value.get(date) ?? 0
         if (calls <= 0) return null
@@ -205,12 +208,14 @@ const avgTokensOption = computed<EChartsOption>(() => ({
       }),
     },
   ],
-}))
+  }
+})
 
 /** 配额使用率仪表盘。 */
 const quotaOption = computed<EChartsOption>(() => {
   const percent = Math.round((summary.value?.quota_usage_ratio ?? 0) * 100)
-  const color = percent >= 90 ? CHART_COLORS.danger : percent >= 75 ? CHART_COLORS.warning : CHART_COLORS.brand
+  const palette = chartColors(app.isDark)
+  const color = percent >= 90 ? palette.danger : percent >= 75 ? palette.warning : palette.brand
   return {
     series: [
       {
@@ -221,7 +226,7 @@ const quotaOption = computed<EChartsOption>(() => {
         max: 100,
         radius: '90%',
         progress: { show: true, width: 16, itemStyle: { color } },
-        axisLine: { lineStyle: { width: 16 } },
+        axisLine: { lineStyle: { width: 16, color: [[1, palette.grid]] } },
         pointer: { width: 5 },
         axisTick: { show: false },
         splitLine: { length: 12 },
@@ -241,6 +246,7 @@ const quotaOption = computed<EChartsOption>(() => {
 
 /** 告警级别分布。 */
 const severityOption = computed<EChartsOption>(() => {
+  const palette = chartColors(app.isDark)
   const counts = new Map<string, number>()
   alertRows.value.forEach((alert) => {
     const key = alert.severity || 'info'
@@ -249,7 +255,7 @@ const severityOption = computed<EChartsOption>(() => {
   const data = [...counts.entries()].map(([severity, value]) => ({
     name: SEVERITY_DICT[severity]?.label ?? severity,
     value,
-    itemStyle: { color: SEVERITY_COLORS[severity] ?? CHART_COLORS.neutral },
+    itemStyle: { color: severityColor(severity, palette) },
   }))
   return {
     tooltip: { trigger: 'item', formatter: '{b}：{c} 条（{d}%）' },

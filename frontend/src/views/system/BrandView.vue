@@ -260,10 +260,18 @@ async function save(): Promise<void> {
 }
 .brand-form-card {
   flex: 1 1 520px;
-  min-width: 420px;
+  /* 窄屏不写死最小宽度，让两栏自然堆叠 */
+  min-width: 0;
 }
 .brand-preview-card {
   flex: 0 1 320px;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .brand-form-card,
+  .brand-preview-card {
+    flex: 1 1 100%;
+  }
 }
 .brand-color-row {
   display: flex;

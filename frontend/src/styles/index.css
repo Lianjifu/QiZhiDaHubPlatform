@@ -199,6 +199,8 @@ a:focus-visible,
   border-radius: var(--radius-xl);
   box-shadow: var(--saas-elev-focus);
   overflow: hidden;
+  /* 窄屏不让弹窗顶出视口 */
+  max-width: calc(100vw - 24px);
 }
 .el-dialog__header {
   margin-right: 0;
@@ -295,7 +297,7 @@ a:focus-visible,
   background: var(--surface-2);
 }
 .el-loading-mask {
-  background-color: rgb(255 255 255 / 70%);
+  background-color: color-mix(in srgb, var(--surface-1) 70%, transparent);
 }
 .el-skeleton {
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--bg-hover) 37%, var(--surface-2) 63%);
@@ -320,4 +322,26 @@ a:focus-visible,
 }
 .form-dialog .el-switch {
   margin-top: 4px;
+}
+
+/* ---------------------------------------------------------- 响应式 */
+/* 宽屏：内容区放宽，避免大屏上大片留白 */
+@media (min-width: 1920px) {
+  :root {
+    --content-max-width: 1760px;
+  }
+}
+
+/* 平板与移动端：收紧留白，表格由组件自身横向滚动 */
+@media (max-width: 1023px) {
+  .content-inner {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+  .el-message-box {
+    width: calc(100vw - 32px);
+    max-width: 420px;
+  }
+  .el-pagination {
+    --el-pagination-font-size: 12px;
+  }
 }

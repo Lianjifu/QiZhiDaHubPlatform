@@ -21,9 +21,6 @@ const auth = useAuthStore()
 
 const unread = ref(0)
 
-/** 侧边栏折叠状态，记忆到本地。 */
-const COLLAPSE_KEY = 'dahub_sidebar_collapsed'
-if (localStorage.getItem(COLLAPSE_KEY) === '1') app.collapsed = true
 
 const visibleMenu = computed(() =>
   MENU.map((group) => ({
@@ -33,6 +30,25 @@ const visibleMenu = computed(() =>
     ),
   })).filter((group) => group.children.length > 0),
 )
+
+/** 窄屏（≤1023px）走抽屉式侧边栏。 */
+const isMobile = ref(false)
+let mediaQuery: MediaQueryList | null = null
+
+function syncViewport(event?: MediaQueryListEvent): void {
+  const matches = event ? event.matches : mediaQuery?.matches ?? false
+  isMobile.value = matches
+  if (!matches) app.closeMobileDrawer()
+}
+
+/** 菜单分组折叠：按分组 path 记忆。 */
+function groupCollapsed(path: string): boolean {
+  return app.isGroupCollapsed(path)
+}
+
+function toggleGroup(path: string): void {
+  app.toggleGroup(path)
+}
 
 const accountMeta = computed(() => {
   const role = auth.roles[0] ?? '成员'
@@ -94,10 +110,16 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKeydown)
+  mediaQuery = window.matchMedia('(max-width: 1023px)')
+  syncViewport()
+  mediaQuery.addEventListener('change', syncViewport)
   void loadUnread()
 })
 
-onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  mediaQuery?.removeEventListener('change', syncViewport)
+})
 
 async function loadUnread(): Promise<void> {
   if (!hasPermission('support:notification:read')) return
@@ -167,27 +189,42 @@ async function handleLogout(): Promise<void> {
 }
 
 function toggleSidebar(): void {
+  if (isMobile.value) {
+    app.mobileDrawerOpen ? app.closeMobileDrawer() : app.openMobileDrawer()
+    return
+  }
   app.toggleSidebar()
-  localStorage.setItem(COLLAPSE_KEY, app.collapsed ? '1' : '0')
+}
+
+/** 选中菜单项后关掉移动端抽屉。 */
+function closeDrawerOnNavigate(): void {
+  if (isMobile.value) app.closeMobileDrawer()
 }
 </script>
 
 <template>
-  <div class="shell" :class="{ 'is-collapsed': app.collapsed }">
+  <div
+    class="shell"
+    :class="{
+      'is-collapsed': app.collapsed && !isMobile,
+      'is-mobile': isMobile,
+      'is-drawer-open': isMobile && app.mobileDrawerOpen,
+    }"
+  >
     <!-- 顶栏：毛玻璃，跨整行 -->
     <header class="topbar app-glass">
       <div class="topbar-left">
         <button class="icon-button" type="button" @click="toggleSidebar">
-          <el-icon><Fold /></el-icon>
+          <el-icon><component :is="isMobile ? 'Menu' : 'Fold'" /></el-icon>
         </button>
         <RouterLink to="/overview/dashboard" class="brand">
           <span class="brand-logo">企</span>
-          <span v-show="!app.collapsed" class="brand-name">管理中枢</span>
+          <span v-show="!app.collapsed || isMobile" class="brand-name">管理中枢</span>
         </RouterLink>
       </div>
 
       <div class="topbar-search" :class="{ 'is-open': searchOpen }">
-        <el-icon class="search-icon"><Search /></el-icon>
+        <el-icon class="search-icon" @click="openSearch"><Search /></el-icon>
         <input
           v-model="keyword"
           type="text"
@@ -214,6 +251,14 @@ function toggleSidebar(): void {
       </div>
 
       <div class="topbar-right">
+        <button
+          class="icon-button"
+          type="button"
+          :title="app.isDark ? '切换到浅色模式' : '切换到深色模式'"
+          @click="app.toggleTheme()"
+        >
+          <el-icon><component :is="app.isDark ? 'Sunny' : 'Moon'" /></el-icon>
+        </button>
         <RouterLink to="/support/notifications" class="icon-button">
           <el-badge :value="unread" :hidden="unread === 0">
             <el-icon><Bell /></el-icon>
@@ -227,20 +272,34 @@ function toggleSidebar(): void {
       <aside class="sidebar">
         <nav class="sidebar-nav">
           <div v-for="group in visibleMenu" :key="group.path" class="nav-group">
-            <div class="nav-group-title">
+            <button
+              class="nav-group-title"
+              type="button"
+              :aria-expanded="!groupCollapsed(group.path)"
+              @click="toggleGroup(group.path)"
+            >
               <el-icon><component :is="group.icon" /></el-icon>
               <span>{{ group.title }}</span>
+              <el-icon
+                class="nav-group-chevron"
+                :class="{ 'is-collapsed': groupCollapsed(group.path) }"
+              >
+                <ArrowRight />
+              </el-icon>
+            </button>
+            <div v-show="!groupCollapsed(group.path)" class="nav-group-items">
+              <RouterLink
+                v-for="child in group.children"
+                :key="child.path"
+                :to="child.path"
+                class="nav-item"
+                :class="{ 'is-active': route.path === child.path }"
+                @click="closeDrawerOnNavigate"
+              >
+                <span class="nav-dot" />
+                <span class="nav-item-text">{{ child.title }}</span>
+              </RouterLink>
             </div>
-            <RouterLink
-              v-for="child in group.children"
-              :key="child.path"
-              :to="child.path"
-              class="nav-item"
-              :class="{ 'is-active': route.path === child.path }"
-            >
-              <span class="nav-dot" />
-              <span class="nav-item-text">{{ child.title }}</span>
-            </RouterLink>
           </div>
         </nav>
 
@@ -256,12 +315,18 @@ function toggleSidebar(): void {
           </button>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item @click="app.toggleTheme()">
+                {{ app.isDark ? '浅色模式' : '深色模式' }}
+              </el-dropdown-item>
               <el-dropdown-item @click="openChangePassword">修改密码</el-dropdown-item>
               <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
       </aside>
+
+      <!-- 移动端抽屉遮罩 -->
+      <div v-if="isMobile && app.mobileDrawerOpen" class="drawer-mask" @click="app.closeMobileDrawer()" />
 
       <!-- 内容区 -->
       <main class="content">
@@ -465,7 +530,7 @@ function toggleSidebar(): void {
   display: flex;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
+  /* 不能加 overflow: hidden，否则移动端固定抽屉会被裁掉 */
 }
 .sidebar {
   width: var(--sidebar-width);
@@ -491,12 +556,32 @@ function toggleSidebar(): void {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
   padding: 0 var(--space-2) var(--space-2);
+  border: none;
+  background: transparent;
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.12s var(--ease);
+}
+.nav-group-title:hover {
+  color: var(--text-secondary);
+}
+.nav-group-chevron {
+  margin-left: auto;
+  font-size: 12px;
+  transform: rotate(90deg);
+  transition: transform 0.18s var(--ease);
+}
+.nav-group-chevron.is-collapsed {
+  transform: rotate(0deg);
+}
+.nav-group-items {
+  overflow: hidden;
 }
 .shell.is-collapsed .nav-group-title {
   justify-content: center;
@@ -504,6 +589,9 @@ function toggleSidebar(): void {
   padding-right: 0;
 }
 .shell.is-collapsed .nav-group-title span {
+  display: none;
+}
+.shell.is-collapsed .nav-group-chevron {
   display: none;
 }
 .nav-item {
@@ -619,5 +707,66 @@ function toggleSidebar(): void {
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-6) var(--space-7) var(--space-8);
+}
+
+/* ---------------------------------------------------------- 移动端抽屉 */
+.drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--el-mask-color);
+}
+
+/* ---------------------------------------------------------- 响应式 */
+@media (max-width: 1023px) {
+  .shell.is-mobile .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    width: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.2s var(--ease);
+    box-shadow: var(--saas-elev-focus);
+  }
+  .shell.is-mobile.is-drawer-open .sidebar {
+    transform: translateX(0);
+  }
+  .shell.is-mobile .topbar {
+    padding: 0 var(--space-3);
+  }
+  .shell.is-mobile .topbar-search {
+    flex: none;
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .shell.is-mobile .topbar-search input,
+  .shell.is-mobile .topbar-search .search-shortcut {
+    display: none;
+  }
+  .shell.is-mobile .topbar-search.is-open {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 70;
+    width: auto;
+    height: var(--topbar-height);
+    padding: 0 var(--space-4);
+    justify-content: flex-start;
+    background: var(--surface-1);
+    border-radius: 0;
+    box-shadow: var(--saas-elev-2);
+  }
+  .shell.is-mobile .topbar-search.is-open input {
+    display: block;
+  }
+  .shell.is-mobile .topbar-search.is-open .search-panel {
+    left: 0;
+    right: 0;
+  }
+  .shell.is-mobile .content-inner {
+    padding: var(--space-4);
+  }
 }
 </style>

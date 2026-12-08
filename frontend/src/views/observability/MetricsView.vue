@@ -14,12 +14,13 @@ import { hasPermission } from '@/utils/permission'
 import { formatCount, formatDuration, formatMoney, formatPercent } from '@/utils/format'
 import type { EChartsOption } from 'echarts'
 import {
-  CHART_COLORS,
-  CHART_SERIES,
   axisLabelStyle,
+  chartColors,
+  chartSeries,
   legendTextStyle,
   splitLineStyle,
 } from '@/utils/chart'
+import { useAppStore } from '@/stores/app'
 
 interface MetricPoint {
   date: string
@@ -88,33 +89,35 @@ async function load(): Promise<void> {
 onMounted(load)
 
 /** 调用趋势：按天聚合的调用量。 */
+const app = useAppStore()
+
 const trendPoints = computed<MetricPoint[]>(() => calls.value?.series ?? [])
 
 const trendOption = computed<EChartsOption>(() => ({
-  color: [...CHART_SERIES],
+  color: chartSeries(app.isDark),
   tooltip: { trigger: 'axis' },
   grid: { left: 48, right: 24, top: 32, bottom: 32 },
   xAxis: {
     type: 'category',
     data: trendPoints.value.map((point) => point.date),
-    axisLabel: axisLabelStyle,
-    axisLine: { lineStyle: { color: CHART_COLORS.grid } },
+    axisLabel: axisLabelStyle(app.isDark),
+    axisLine: { lineStyle: { color: chartColors(app.isDark).grid } },
   },
   yAxis: {
     type: 'value',
     name: '调用量',
-    nameTextStyle: axisLabelStyle,
-    axisLabel: axisLabelStyle,
-    splitLine: splitLineStyle,
+    nameTextStyle: axisLabelStyle(app.isDark),
+    axisLabel: axisLabelStyle(app.isDark),
+    splitLine: splitLineStyle(app.isDark),
   },
   series: [
     {
       name: '调用量',
       type: 'line',
       smooth: true,
-      itemStyle: { color: CHART_COLORS.brand },
-      lineStyle: { color: CHART_COLORS.brand },
-      areaStyle: { color: CHART_COLORS.brand, opacity: 0.12 },
+      itemStyle: { color: chartColors(app.isDark).brand },
+      lineStyle: { color: chartColors(app.isDark).brand },
+      areaStyle: { color: chartColors(app.isDark).brand, opacity: 0.12 },
       data: trendPoints.value.map((point) => point.value),
     },
   ],
@@ -124,9 +127,9 @@ const trendOption = computed<EChartsOption>(() => ({
 const tokenOption = computed<EChartsOption>(() => {
   const data = calls.value
   return {
-    color: [...CHART_SERIES],
+    color: chartSeries(app.isDark),
     tooltip: { trigger: 'item' },
-    legend: { bottom: 0, textStyle: legendTextStyle },
+    legend: { bottom: 0, textStyle: legendTextStyle(app.isDark) },
     series: [
       {
         name: 'Token 构成',
@@ -154,28 +157,28 @@ const latencyOption = computed<EChartsOption>(() => {
     values.push(data.avg_ttft_ms)
   }
   return {
-    color: [...CHART_SERIES],
+    color: chartSeries(app.isDark),
     tooltip: { trigger: 'axis' },
     grid: { left: 56, right: 24, top: 32, bottom: 32 },
     xAxis: {
       type: 'category',
       data: labels,
-      axisLabel: axisLabelStyle,
-      axisLine: { lineStyle: { color: CHART_COLORS.grid } },
+      axisLabel: axisLabelStyle(app.isDark),
+      axisLine: { lineStyle: { color: chartColors(app.isDark).grid } },
     },
     yAxis: {
       type: 'value',
       name: '毫秒',
-      nameTextStyle: axisLabelStyle,
-      axisLabel: axisLabelStyle,
-      splitLine: splitLineStyle,
+      nameTextStyle: axisLabelStyle(app.isDark),
+      axisLabel: axisLabelStyle(app.isDark),
+      splitLine: splitLineStyle(app.isDark),
     },
     series: [
       {
         name: '延迟',
         type: 'bar',
         barMaxWidth: 48,
-        itemStyle: { color: CHART_COLORS.info, borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: chartColors(app.isDark).info, borderRadius: [4, 4, 0, 0] },
         label: { show: true, position: 'top', formatter: '{c}ms' },
         data: values,
       },
@@ -187,9 +190,9 @@ const latencyOption = computed<EChartsOption>(() => {
 const successOption = computed<EChartsOption>(() => {
   const data = success.value
   return {
-    color: [CHART_COLORS.success, CHART_COLORS.danger],
+    color: [chartColors(app.isDark).success, chartColors(app.isDark).danger],
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-    legend: { bottom: 0, textStyle: legendTextStyle },
+    legend: { bottom: 0, textStyle: legendTextStyle(app.isDark) },
     title: {
       text: formatPercent(data?.success_rate ?? 0),
       left: 'center',
@@ -220,9 +223,9 @@ const modelCostItems = computed(() =>
 )
 
 const modelCostOption = computed<EChartsOption>(() => ({
-  color: [...CHART_SERIES],
+  color: chartSeries(app.isDark),
   tooltip: { trigger: 'item', formatter: '{b}: {c}' },
-  legend: { bottom: 0, type: 'scroll', textStyle: legendTextStyle },
+  legend: { bottom: 0, type: 'scroll', textStyle: legendTextStyle(app.isDark) },
   series: [
     {
       name: '模型成本',
@@ -243,28 +246,28 @@ const memberCostItems = computed(() =>
 )
 
 const memberCostOption = computed<EChartsOption>(() => ({
-  color: [...CHART_SERIES],
+  color: chartSeries(app.isDark),
   tooltip: { trigger: 'axis' },
   grid: { left: 160, right: 32, top: 16, bottom: 32 },
   xAxis: {
     type: 'value',
     name: '金额',
-    nameTextStyle: axisLabelStyle,
-    axisLabel: axisLabelStyle,
-    splitLine: splitLineStyle,
+    nameTextStyle: axisLabelStyle(app.isDark),
+    axisLabel: axisLabelStyle(app.isDark),
+    splitLine: splitLineStyle(app.isDark),
   },
   yAxis: {
     type: 'category',
     data: [...memberCostItems.value].reverse().map((item) => item.name),
-    axisLabel: axisLabelStyle,
-    axisLine: { lineStyle: { color: CHART_COLORS.grid } },
+    axisLabel: axisLabelStyle(app.isDark),
+    axisLine: { lineStyle: { color: chartColors(app.isDark).grid } },
   },
   series: [
     {
       name: '成员成本',
       type: 'bar',
       barMaxWidth: 24,
-      itemStyle: { color: CHART_COLORS.brand, borderRadius: [0, 4, 4, 0] },
+      itemStyle: { color: chartColors(app.isDark).brand, borderRadius: [0, 4, 4, 0] },
       data: [...memberCostItems.value].reverse().map((item) => item.value),
     },
   ],
