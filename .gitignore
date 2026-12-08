@@ -13,6 +13,9 @@ venv/
 .env
 .env.*
 !.env.example
+# 前端的环境文件只含本地代理地址，不含凭据
+!frontend/.env.development
+!frontend/.env.production
 
 # 本地数据与日志
 data/

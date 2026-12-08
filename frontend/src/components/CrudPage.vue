@@ -1,0 +1,363 @@
+<script setup lang="ts">
+/**
+ * 通用 CRUD 页面。
+ *
+ * 由资源描述符驱动：搜索、表格、分页、新建、编辑、删除与自定义操作，
+ * 新增一个标准资源只需写一份 `ResourceDef`。
+ */
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import FormDialog from '@/components/FormDialog.vue'
+import { createOne, deleteOne, fetchList, updateOne } from '@/api/resources'
+import { hasPermission } from '@/utils/permission'
+import type { ActionContext, ActionDef, ResourceDef } from '@/resources/types'
+import {
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatJson,
+  formatMoney,
+  formatPercent,
+} from '@/utils/format'
+
+const props = defineProps<{ def: ResourceDef }>()
+
+const rows = ref<Record<string, unknown>[]>([])
+const total = ref(0)
+const loading = ref(false)
+const page = ref(1)
+const pageSize = ref(20)
+const keyword = ref('')
+
+/** 主表单弹窗（新建 / 编辑） */
+const formVisible = ref(false)
+const formMode = ref<'create' | 'edit'>('create')
+const formInitial = ref<Record<string, unknown>>({})
+const formRef = ref<InstanceType<typeof FormDialog> | null>(null)
+
+/** 额外弹窗的可见状态与触发行数据 */
+const dialogState = ref<Record<string, { visible: boolean; row: Record<string, unknown> }>>({})
+
+const canWrite = computed(
+  () => !props.def.permission.write || hasPermission(props.def.permission.write),
+)
+
+const visibleDialogDefs = computed(() => props.def.dialogs ?? [])
+
+async function load(): Promise<void> {
+  loading.value = true
+  try {
+    const data = await fetchList<Record<string, unknown>>(props.def.path, {
+      page: page.value,
+      page_size: pageSize.value,
+      keyword: keyword.value || undefined,
+      sort: props.def.defaultSort ? `${props.def.defaultSort}:desc` : undefined,
+    })
+    rows.value = data.items ?? []
+    total.value = data.total ?? 0
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+
+function search(): void {
+  page.value = 1
+  void load()
+}
+
+function resetSearch(): void {
+  keyword.value = ''
+  page.value = 1
+  void load()
+}
+
+function openCreate(): void {
+  formMode.value = 'create'
+  formInitial.value = {}
+  formVisible.value = true
+}
+
+function openEdit(row: Record<string, unknown>): void {
+  formMode.value = 'edit'
+  formInitial.value = { ...row }
+  formVisible.value = true
+}
+
+async function submitForm(values: Record<string, unknown>): Promise<void> {
+  try {
+    let result: unknown
+    if (formMode.value === 'create') {
+      result = await createOne(props.def.path, values)
+      ElMessage.success('创建成功')
+    } else {
+      result = await updateOne(props.def.path, String(formInitial.value.id), values)
+      ElMessage.success('保存成功')
+    }
+    props.def.afterSubmit?.(result, formMode.value)
+    formVisible.value = false
+    await load()
+  } catch {
+    // 错误已由请求层提示
+  } finally {
+    formRef.value?.finish()
+  }
+}
+
+async function remove(row: Record<string, unknown>): Promise<void> {
+  try {
+    await ElMessageBox.confirm('删除后不可恢复，确认删除该记录吗？', '删除确认', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    await deleteOne(props.def.path, String(row.id))
+    ElMessage.success('删除成功')
+    await load()
+  } catch {
+    // 错误已由请求层提示
+  }
+}
+
+function openDialog(key: string, row: Record<string, unknown> = {}): void {
+  dialogState.value = { ...dialogState.value, [key]: { visible: true, row } }
+}
+
+function closeDialog(key: string): void {
+  const current = dialogState.value[key]
+  dialogState.value = { ...dialogState.value, [key]: { visible: false, row: current?.row ?? {} } }
+}
+
+async function runAction(action: ActionDef, row: Record<string, unknown>): Promise<void> {
+  if (action.confirm) {
+    try {
+      await ElMessageBox.confirm(action.confirm, '操作确认', {
+        type: 'warning',
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+      })
+    } catch {
+      return
+    }
+  }
+  const context: ActionContext = {
+    row,
+    reload: load,
+    openDialog,
+    closeDialog: () => closeDialog(action.dialog ?? ''),
+  }
+  if (action.handler) await action.handler(context)
+}
+
+function actionVisible(action: ActionDef, row: Record<string, unknown>): boolean {
+  if (action.permission && !hasPermission(action.permission)) return false
+  if (action.hidden && action.hidden(row)) return false
+  return true
+}
+
+async function submitDialog(
+  dialogKey: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const def = visibleDialogDefs.value.find((item) => item.key === dialogKey)
+  if (!def) return
+  const payload = def.transform ? def.transform(values) : values
+  await def.onSubmit(payload, {
+    row: dialogState.value[dialogKey]?.row ?? {},
+    reload: load,
+    openDialog,
+    closeDialog: () => closeDialog(dialogKey),
+  })
+  closeDialog(dialogKey)
+}
+
+defineExpose({ reload: load })
+</script>
+
+<template>
+  <div class="crud-page">
+    <div class="crud-toolbar">
+      <el-input
+        v-model="keyword"
+        class="crud-search"
+        :placeholder="def.searchPlaceholder || '搜索关键字'"
+        clearable
+        @keyup.enter="search"
+      />
+      <el-button type="primary" @click="search">搜索</el-button>
+      <el-button @click="resetSearch">重置</el-button>
+      <div class="crud-toolbar-right">
+        <el-button
+          v-for="action in def.toolbarActions ?? []"
+          v-show="actionVisible(action, {})"
+          :key="action.label"
+          :type="action.type || 'default'"
+          @click="action.dialog ? openDialog(action.dialog) : runAction(action, {})"
+        >
+          {{ action.label }}
+        </el-button>
+        <el-button v-if="def.creatable !== false && canWrite" type="primary" @click="openCreate">
+          新建{{ def.title }}
+        </el-button>
+      </div>
+    </div>
+
+    <el-table v-loading="loading" :data="rows" border stripe row-key="id">
+      <el-table-column
+        v-for="column in def.columns"
+        :key="column.prop"
+        :prop="column.prop"
+        :label="column.label"
+        :width="column.width"
+        :min-width="column.minWidth"
+        :show-overflow-tooltip="column.showOverflowTooltip !== false"
+      >
+        <template #default="{ row }">
+          <el-tag
+            v-if="column.type === 'tag'"
+            :type="(column.dict?.[String(row[column.prop])]?.color ?? 'info') as never"
+            disable-transitions
+          >
+            {{ column.dict?.[String(row[column.prop])]?.label ?? row[column.prop] ?? '-' }}
+          </el-tag>
+          <span v-else-if="column.type === 'datetime'">{{
+            formatDateTime(row[column.prop] as string)
+          }}</span>
+          <span v-else-if="column.type === 'date'">{{
+            formatDate(row[column.prop] as string)
+          }}</span>
+          <span v-else-if="column.type === 'money'">{{
+            formatMoney(row[column.prop] as number)
+          }}</span>
+          <span v-else-if="column.type === 'number'">{{ row[column.prop] ?? '-' }}</span>
+          <span v-else-if="column.type === 'bool'">
+            {{ row[column.prop] ? '是' : '否' }}
+          </span>
+          <span v-else-if="column.type === 'json'">{{
+            formatJson(row[column.prop] as never)
+          }}</span>
+          <span v-else-if="column.type === 'duration'">{{
+            formatDuration(row[column.prop] as number)
+          }}</span>
+          <span v-else-if="column.type === 'percent'">{{
+            formatPercent(row[column.prop] as number)
+          }}</span>
+          <span v-else-if="column.formatter">{{ column.formatter(row) }}</span>
+          <span v-else>{{ row[column.prop] ?? '-' }}</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="操作" width="220" fixed="right">
+        <template #default="{ row }">
+          <el-button
+            v-if="def.editable !== false && canWrite"
+            link
+            type="primary"
+            @click="openEdit(row)"
+          >
+            编辑
+          </el-button>
+          <el-button
+            v-if="def.deletable !== false && canWrite"
+            link
+            type="danger"
+            @click="remove(row)"
+          >
+            删除
+          </el-button>
+          <el-button
+            v-for="action in def.rowActions ?? []"
+            v-show="actionVisible(action, row)"
+            :key="action.label"
+            link
+            :type="action.type || 'primary'"
+            @click="action.dialog ? openDialog(action.dialog) : runAction(action, row)"
+          >
+            {{ action.label }}
+          </el-button>
+        </template>
+      </el-table-column>
+
+      <template #empty>
+        <el-empty :description="`暂无${def.title}数据`">
+          <el-button
+            v-if="def.creatable !== false && canWrite"
+            type="primary"
+            @click="openCreate"
+          >
+            新建{{ def.title }}
+          </el-button>
+        </el-empty>
+      </template>
+    </el-table>
+
+    <div class="crud-pagination">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :total="total"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        @current-change="load"
+        @size-change="search"
+      />
+    </div>
+
+    <FormDialog
+      ref="formRef"
+      v-model="formVisible"
+      :title="`${formMode === 'create' ? '新建' : '编辑'}${def.title}`"
+      :fields="def.fields ?? []"
+      :width="def.dialogWidth"
+      :mode="formMode"
+      :initial="formInitial"
+      @submit="submitForm"
+    />
+
+    <FormDialog
+      v-for="dialog in visibleDialogDefs"
+      :key="dialog.key"
+      :model-value="Boolean(dialogState[dialog.key]?.visible)"
+      :title="dialog.title"
+      :fields="dialog.fields"
+      :initial="dialogState[dialog.key]?.row ?? {}"
+      :width="dialog.width"
+      :submit-text="dialog.submitText"
+      @update:model-value="closeDialog(dialog.key)"
+      @submit="(values) => submitDialog(dialog.key, values)"
+    />
+  </div>
+</template>
+
+<style scoped>
+.crud-page {
+  background: var(--el-bg-color);
+  border-radius: 8px;
+  padding: 16px;
+}
+.crud-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.crud-search {
+  width: 260px;
+}
+.crud-toolbar-right {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.crud-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+</style>

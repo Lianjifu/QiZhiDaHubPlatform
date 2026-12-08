@@ -31,6 +31,24 @@ uv run uvicorn app.main:app --reload
 
 ---
 
+## 前端控制台
+
+前端是独立工程，在 `frontend/` 目录（Vue 3 + Vite + TypeScript + Element Plus），覆盖 10 个业务域共 38 个页面。
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://127.0.0.1:5173 ，/api 已代理到后端 8000
+```
+
+设计与约定见 [docs/前端方案.md](docs/前端方案.md)，工程说明见 [frontend/README.md](frontend/README.md)。
+
+**核心约定**：新增一个标准资源只写一份 `ResourceDef` 描述符（列、表单字段、权限点、额外操作），`CrudPage.vue` 负责渲染——与后端 `build_crud_router` 生成器一一对应。前端不重复后端规则：状态机、计价、限额、审批流转以后端返回为准。
+
+**质量门禁**：`npm run lint` + `npm run typecheck` + `npm run test`（28 个用例）+ `npm run build` 全绿方可提交。
+
+---
+
 ## 技术栈
 
 Python 3.12 · FastAPI · SQLAlchemy 2.0 (async) · Alembic · Pydantic v2 · uv · pytest
@@ -136,7 +154,7 @@ api → service → repository → model
 ## 测试与验证
 
 ```bash
-uv run pytest -q        # 28 个用例
+uv run pytest -q        # 30 个用例
 uv run ruff check app tests
 ```
 

@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.api.internal import router as internal_router
 from app.api.v1.router import api_router
@@ -77,6 +78,13 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
         status_code=422,
         content=_envelope(10001, "参数校验失败", {"errors": jsonable_encoder(exc.errors())}),
     )
+
+
+@app.exception_handler(IntegrityError)
+async def handle_integrity_error(request: Request, exc: IntegrityError) -> JSONResponse:
+    """唯一约束冲突归一为 409，避免把数据库异常暴露成 500。"""
+    logger.warning("integrity error", extra={"path": request.url.path, "error": str(exc.orig)})
+    return JSONResponse(status_code=409, content=_envelope(10409, "数据已存在，请检查唯一性字段"))
 
 
 @app.exception_handler(Exception)

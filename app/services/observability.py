@@ -110,13 +110,14 @@ class ObservabilityService:
                 *self._scope(UsageRecord), UsageRecord.stat_date >= since.date()
             )
         )
+        days = max((datetime.now(UTC) - since).days + 1, 1)
         return {
             "total_requests": int(total or 0),
             "prompt_tokens": int(prompt or 0),
             "completion_tokens": int(completion or 0),
             "total_tokens": int(tokens or 0),
             "cached_tokens": int(cached or 0),
-            "series": [],
+            "series": await self.daily_series(days, "calls"),
         }
 
     async def latency(self, since: datetime) -> dict:

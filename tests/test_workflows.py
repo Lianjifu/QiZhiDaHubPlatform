@@ -427,3 +427,45 @@ async def test_credential_secret_rotation_through_approval(client, auth_headers)
     assert detail.status_code == 200, detail.text
     assert detail.json()["data"]["key_prefix"].endswith("9999")
     assert "secret_cipher" not in detail.json()["data"]
+
+
+async def test_duplicate_plan_code_returns_conflict(client, auth_headers):
+    """唯一约束冲突必须返回 409，不能漏成 500。"""
+    payload = {"code": "dup-plan", "name": "重复套餐", "price_monthly": 100.0}
+    first = await client.post("/api/v1/org/plans", json=payload, headers=auth_headers)
+    assert first.status_code == 201, first.text
+
+    second = await client.post("/api/v1/org/plans", json=payload, headers=auth_headers)
+    assert second.status_code == 409, second.text
+    body = second.json()
+    assert body["code"] == 10409
+    assert body["data"] is None
+
+
+async def test_calls_metric_series_is_populated(client, session, auth_headers):
+    """调用量指标的时序序列不能是空数组（前端趋势图依赖它）。"""
+    from app.models.observability import RequestLog
+    from app.models.org import Organization
+
+    org = (
+        await session.execute(select(Organization).where(Organization.code == "demo"))
+    ).scalar_one()
+    session.add(
+        RequestLog(
+            organization_id=org.id,
+            request_id="metric-series-1",
+            status_code=200,
+            latency_ms=120,
+            prompt_tokens=100,
+            completion_tokens=50,
+            total_tokens=150,
+        )
+    )
+    await session.commit()
+
+    response = await client.get("/api/v1/observability/metrics/calls?days=7", headers=auth_headers)
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["total_requests"] >= 1
+    assert data["series"], "调用量指标的时序序列不应为空"
+    assert {"date", "value"} <= set(data["series"][0].keys())

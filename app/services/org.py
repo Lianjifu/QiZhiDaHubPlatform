@@ -244,6 +244,12 @@ class RoleService(CrudService[Role]):
             self.session.add(RolePermission(role_id=role_id, permission_id=permission_id))
         await self.session.flush()
 
+    async def role_permission_ids(self, role_id: str) -> list[str]:
+        """角色已关联的权限点 ID。前端配权限时用于回显勾选项。"""
+        await self.get(role_id)
+        stmt = select(RolePermission.permission_id).where(RolePermission.role_id == role_id)
+        return list((await self.session.execute(stmt)).scalars().all())
+
     async def list_permissions(self) -> list[Permission]:
         stmt = select(Permission).order_by(Permission.module, Permission.code)
         return list((await self.session.execute(stmt)).scalars().all())
@@ -256,6 +262,16 @@ class PlanService(CrudService[Plan]):
     search_fields = ("code", "name")
     not_found_message = "套餐不存在"
     force_cross_tenant = True
+
+    async def create_entity(self, data: dict) -> Plan:
+        code = data.get("code")
+        if code:
+            existing = await self.session.scalar(
+                select(Plan.id).where(Plan.code == code, Plan.is_deleted.is_(False))
+            )
+            if existing:
+                raise ConflictError(f"套餐编码 {code} 已存在")
+        return await super().create_entity(data)
 
 
 class SubscriptionService(CrudService[Subscription]):

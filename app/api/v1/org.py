@@ -199,6 +199,18 @@ async def set_role_permissions(
     return ok(RoleRead.model_validate(entity))
 
 
+@roles_router.get(
+    "/{role_id}/permissions", response_model=ApiResponse[dict], summary="查询角色已分配的权限点"
+)
+async def get_role_permissions(
+    role_id: str,
+    session: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("org:role:read")),
+):
+    service = RoleService(session, user.organization_id, cross_tenant=user.is_super_admin)
+    return ok({"permission_ids": await service.role_permission_ids(role_id)})
+
+
 @router.get("/permissions", response_model=ApiResponse[list[PermissionRead]], summary="权限点码表")
 async def list_permissions(
     session: AsyncSession = Depends(get_db),
