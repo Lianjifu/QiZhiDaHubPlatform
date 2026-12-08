@@ -56,7 +56,7 @@ async function submitStatus(): Promise<void> {
     />
     <CrudPage ref="crudRef" :def="def" />
 
-    <el-dialog v-model="statusVisible" title="变更灰度状态" width="480px">
+    <el-dialog append-to-body v-model="statusVisible" title="变更灰度状态" width="480px">
       <el-form label-width="110px">
         <el-form-item label="灰度发布">
           <span>{{ current.name }}</span>

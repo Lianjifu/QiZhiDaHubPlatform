@@ -242,8 +242,18 @@ a:focus-visible,
 /* ---------------------------------------------------------- 其他 */
 .el-card {
   border-radius: var(--radius-lg);
-  border-color: var(--border);
-  box-shadow: var(--saas-elev-1);
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  box-shadow: var(--card-shadow);
+}
+.el-card__header {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  font-weight: 600;
+  color: var(--text);
+}
+.el-card__body {
+  padding: var(--space-4) var(--space-5);
 }
 .el-pagination {
   --el-pagination-font-size: 13px;

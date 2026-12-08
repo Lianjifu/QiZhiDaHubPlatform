@@ -91,7 +91,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog
+  <el-dialog append-to-body
     :model-value="modelValue"
     :title="title"
     width="560px"

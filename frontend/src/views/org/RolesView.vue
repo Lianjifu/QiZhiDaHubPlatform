@@ -97,7 +97,7 @@ async function submitPermissions(): Promise<void> {
     <PageHeader title="角色" description="角色绑定权限点，内置角色不允许修改权限" />
     <CrudPage :def="rolesResource" />
 
-    <el-dialog v-model="permissionVisible" title="设置角色权限" width="760px" destroy-on-close>
+    <el-dialog append-to-body v-model="permissionVisible" title="设置角色权限" width="760px" destroy-on-close>
       <el-alert
         type="warning"
         show-icon

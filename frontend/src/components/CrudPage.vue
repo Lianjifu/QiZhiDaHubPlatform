@@ -9,6 +9,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import EmptyState from '@/components/EmptyState.vue'
 import FormDialog from '@/components/FormDialog.vue'
+import RowActions from '@/components/RowActions.vue'
 import { createOne, deleteOne, fetchList, updateOne } from '@/api/resources'
 import { hasPermission } from '@/utils/permission'
 import type { ActionContext, ActionDef, ResourceDef } from '@/resources/types'
@@ -279,32 +280,16 @@ defineExpose({ reload: load })
 
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
-          <el-button
-            v-if="def.editable !== false && canWrite"
-            link
-            type="primary"
-            @click="openEdit(row)"
-          >
-            编辑
-          </el-button>
-          <el-button
-            v-if="def.deletable !== false && canWrite"
-            link
-            type="danger"
-            @click="remove(row)"
-          >
-            删除
-          </el-button>
-          <el-button
-            v-for="action in def.rowActions ?? []"
-            v-show="actionVisible(action, row)"
-            :key="action.label"
-            link
-            :type="action.type || 'primary'"
-            @click="action.dialog ? openDialog(action.dialog, row) : runAction(action, row)"
-          >
-            {{ action.label }}
-          </el-button>
+          <RowActions
+            :row="row"
+            :actions="def.rowActions ?? []"
+            :editable="def.editable !== false"
+            :deletable="def.deletable !== false"
+            :can-write="canWrite"
+            @edit="openEdit"
+            @remove="remove"
+            @run-action="(action, actionRow) => runAction(action, actionRow)"
+          />
         </template>
       </el-table-column>
 

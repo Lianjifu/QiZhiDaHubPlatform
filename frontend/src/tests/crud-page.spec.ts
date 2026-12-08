@@ -33,13 +33,30 @@ const def: ResourceDef = {
   ],
 }
 
-function mountPage() {
+/** 弹窗 teleport 到 body，组件内查询取不到 DOM，这里直接查文档。 */
+function lastDialog(): HTMLElement {
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog'))
+  const dialog = dialogs[dialogs.length - 1]
+  if (!dialog) throw new Error('未找到弹窗')
+  return dialog
+}
+
+/** 点击弹窗里的按钮。 */
+function clickDialogButton(dialog: HTMLElement, text: string): void {
+  const button = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+    (b) => b.textContent?.trim() === text,
+  )
+  if (!button) throw new Error(`未找到按钮「${text}」`)
+  button.click()
+}
+
+function mountPage(resource: ResourceDef = def) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
   auth.permissions = ['demo:read', 'demo:write']
   return mount(CrudPage, {
-    props: { def },
+    props: { def: resource },
     global: { plugins: [ElementPlus, pinia] },
   })
 }
@@ -92,10 +109,9 @@ describe('CrudPage', () => {
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === '编辑')!.trigger('click')
     await flushPromises()
-    const dialog = wrapper.findComponent({ name: 'ElDialog' })
-    expect(dialog.exists()).toBe(true)
-    const values = dialog.findAll('input')
-    expect(values.some((v) => (v.element as HTMLInputElement).value === '第一条')).toBe(true)
+    const dialog = lastDialog()
+    const values = Array.from(dialog.querySelectorAll<HTMLInputElement>('input'))
+    expect(values.some((v) => v.value === '第一条')).toBe(true)
   })
 
   it('保存编辑时调用更新接口', async () => {
@@ -104,13 +120,37 @@ describe('CrudPage', () => {
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === '编辑')!.trigger('click')
     await flushPromises()
-    const dialog = wrapper.findComponent({ name: 'ElDialog' })
-    const confirm = dialog.findAll('button').find((b) => b.text() === '确定')
-    await confirm!.trigger('click')
+    clickDialogButton(lastDialog(), '确定')
     await flushPromises()
     expect(updateOne).toHaveBeenCalled()
     expect(updateOne.mock.calls[0][0]).toBe('/demo/items')
     expect(updateOne.mock.calls[0][1]).toBe('1')
+  })
+
+  it('行内自定义操作能拿到当前行的数据', async () => {
+    // 回归：表格列插槽里的 v-for 会让按钮闭包拿到定义阶段的空行，行数据取不到
+    const seen: Array<Record<string, unknown>> = []
+    const withAction: ResourceDef = {
+      ...def,
+      rowActions: [
+        {
+          label: '自定义操作',
+          type: 'primary',
+          handler: (ctx) => {
+            seen.push(ctx.row)
+          },
+        },
+      ],
+    }
+    const wrapper = mountPage(withAction)
+    await flushPromises()
+    const buttons = wrapper.findAll('button').filter((b) => b.text() === '自定义操作')
+    expect(buttons.length).toBeGreaterThan(0)
+    await buttons[0].trigger('click')
+    await flushPromises()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen[0].id).toBe('1')
+    expect(seen[0].name).toBe('第一条')
   })
 
   it('新建时调用创建接口', async () => {
@@ -119,9 +159,12 @@ describe('CrudPage', () => {
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === '新建示例')!.trigger('click')
     await flushPromises()
-    const dialog = wrapper.findComponent({ name: 'ElDialog' })
-    await dialog.find('input').setValue('新名称')
-    await dialog.findAll('button').find((b) => b.text() === '确定')!.trigger('click')
+    const dialog = lastDialog()
+    const input = dialog.querySelector<HTMLInputElement>('input')!
+    input.value = '新名称'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    clickDialogButton(dialog, '确定')
     await flushPromises()
     expect(createOne).toHaveBeenCalledWith('/demo/items', expect.objectContaining({ name: '新名称' }))
   })

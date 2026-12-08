@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 权限点码表：只读。后端返回全量数组，这里做前端过滤。 */
 import { computed, onMounted, ref } from 'vue'
+import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { httpGet } from '@/api/client'
 import { permissionsResource } from '@/resources/org'
@@ -45,7 +46,7 @@ onMounted(() => {
 <template>
   <div>
     <PageHeader title="权限点码表" description="控制面的权限来源，角色通过绑定权限点获得能力" />
-    <div class="permission-page">
+    <div class="permission-page saas-card">
       <div class="permission-toolbar">
         <el-input
           v-model="keyword"
@@ -57,7 +58,7 @@ onMounted(() => {
         <span class="permission-count">共 {{ filtered.length }} 个权限点</span>
       </div>
 
-      <el-table v-loading="loading" :data="filtered" border stripe row-key="id">
+      <el-table v-loading="loading" :data="filtered" row-key="id">
         <el-table-column
           v-for="column in permissionsResource.columns"
           :key="column.prop"
@@ -70,7 +71,7 @@ onMounted(() => {
           <template #default="{ row }">{{ row[column.prop] ?? '-' }}</template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无权限点" />
+          <EmptyState title="暂无权限点" description="权限点由后端内置，刷新后仍为空说明服务未初始化。" />
         </template>
       </el-table>
     </div>
@@ -79,22 +80,21 @@ onMounted(() => {
 
 <style scoped>
 .permission-page {
-  background: var(--el-bg-color);
-  border-radius: 8px;
-  padding: 16px;
+  overflow: hidden;
 }
 .permission-toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 12px;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
 .permission-search {
   width: 280px;
 }
 .permission-count {
   margin-left: auto;
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 12.5px;
 }
 </style>

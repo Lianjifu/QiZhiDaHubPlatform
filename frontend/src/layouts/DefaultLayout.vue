@@ -271,7 +271,7 @@ function toggleSidebar(): void {
       </main>
     </div>
 
-    <el-dialog v-model="pwdVisible" title="修改密码" width="420px">
+    <el-dialog append-to-body v-model="pwdVisible" title="修改密码" width="420px">
       <el-form label-position="top">
         <el-form-item label="原密码">
           <el-input v-model="pwdForm.old_password" type="password" show-password />
@@ -296,6 +296,8 @@ function toggleSidebar(): void {
   height: 100vh;
   display: grid;
   grid-template-rows: var(--topbar-height) 1fr;
+  /* 单列不允许被表格的最小内容宽度撑开，否则整页出现横向滚动 */
+  grid-template-columns: minmax(0, 1fr);
   background: var(--bg-elevated);
 }
 
@@ -462,6 +464,8 @@ function toggleSidebar(): void {
 .shell-body {
   display: flex;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 .sidebar {
   width: var(--sidebar-width);
@@ -609,6 +613,7 @@ function toggleSidebar(): void {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .content-inner {
   max-width: var(--content-max-width);

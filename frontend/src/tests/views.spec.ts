@@ -19,17 +19,38 @@ vi.mock('@/api/resources', () => ({
   deleteOne: (...args: unknown[]) => deleteOne(...args),
 }))
 
+/**
+ * 弹窗 teleport 到 body，组件内查询取不到 DOM，这里直接查文档。
+ */
+function lastDialog(): HTMLElement {
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog'))
+  const dialog = dialogs[dialogs.length - 1]
+  if (!dialog) throw new Error('未找到弹窗')
+  return dialog
+}
+
 /** 按 placeholder 定位输入框并填值，避免依赖字段顺序。 */
 async function fillByPlaceholder(
-  wrapper: ReturnType<typeof mount>,
+  dialog: HTMLElement,
   keyword: string,
   value: string,
 ): Promise<void> {
-  const input = wrapper
-    .findAll('input')
-    .find((el) => (el.attributes('placeholder') ?? '').includes(keyword))
+  const input = Array.from(dialog.querySelectorAll<HTMLInputElement>('input')).find((el) =>
+    (el.placeholder ?? '').includes(keyword),
+  )
   if (!input) throw new Error(`未找到 placeholder 含「${keyword}」的输入框`)
-  await input.setValue(value)
+  input.value = value
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flushPromises()
+}
+
+/** 点击弹窗里的按钮。 */
+function clickDialogButton(dialog: HTMLElement, text: string): void {
+  const button = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+    (b) => b.textContent?.trim() === text,
+  )
+  if (!button) throw new Error(`未找到按钮「${text}」`)
+  button.click()
 }
 
 describe('厂商页面', () => {
@@ -80,12 +101,12 @@ describe('厂商页面', () => {
     await wrapper.findAll('button').find((b) => b.text() === '新建模型厂商')!.trigger('click')
     await flushPromises()
 
-    const dialog = wrapper.findComponent({ name: 'ElDialog' })
+    const dialog = lastDialog()
     await fillByPlaceholder(dialog, '厂商编码', 'anthropic')
     await fillByPlaceholder(dialog, '厂商名称', 'Anthropic')
     await fillByPlaceholder(dialog, '厂商类型', 'anthropic')
     await fillByPlaceholder(dialog, 'api.openai.com', 'https://api.anthropic.com')
-    await dialog.findAll('button').find((b) => b.text() === '确定')!.trigger('click')
+    clickDialogButton(dialog, '确定')
     await flushPromises()
 
     expect(createOne).toHaveBeenCalledWith(
@@ -103,8 +124,7 @@ describe('厂商页面', () => {
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === '新建模型厂商')!.trigger('click')
     await flushPromises()
-    const dialog = wrapper.findComponent({ name: 'ElDialog' })
-    await dialog.findAll('button').find((b) => b.text() === '确定')!.trigger('click')
+    clickDialogButton(lastDialog(), '确定')
     await flushPromises()
     expect(createOne).not.toHaveBeenCalled()
   })

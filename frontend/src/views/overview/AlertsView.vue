@@ -7,9 +7,10 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import RowActions from '@/components/RowActions.vue'
 import { httpPage } from '@/api/client'
-import { hasPermission } from '@/utils/permission'
 import { formatDateTime } from '@/utils/format'
 import {
   ALERT_STATUS_OPTIONS,
@@ -75,12 +76,6 @@ function resetFilters(): void {
   void load()
 }
 
-function actionVisible(action: ActionDef, row: Record<string, unknown>): boolean {
-  if (action.permission && !hasPermission(action.permission)) return false
-  if (action.hidden && action.hidden(row)) return false
-  return true
-}
-
 async function runAction(action: ActionDef, row: Record<string, unknown>): Promise<void> {
   if (action.confirm) {
     try {
@@ -112,7 +107,7 @@ async function runAction(action: ActionDef, row: Record<string, unknown>): Promi
   <div>
     <PageHeader title="异常与告警" description="查看平台告警并对告警进行确认或静默处理" />
 
-    <el-card shadow="never" class="alerts-card">
+    <div class="alerts-card saas-card">
       <div class="alerts-toolbar">
         <el-input
           v-model="keyword"
@@ -145,7 +140,7 @@ async function runAction(action: ActionDef, row: Record<string, unknown>): Promi
         </span>
       </div>
 
-      <el-table v-loading="loading" :data="visibleRows" border stripe row-key="id">
+      <el-table v-loading="loading" :data="visibleRows" row-key="id" class="alerts-grid">
         <el-table-column
           v-for="column in columns"
           :key="column.prop"
@@ -174,51 +169,42 @@ async function runAction(action: ActionDef, row: Record<string, unknown>): Promi
 
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-for="action in rowActions"
-              v-show="actionVisible(action, row)"
-              :key="action.label"
-              link
-              :type="action.type || 'primary'"
-              @click="runAction(action, row)"
-            >
-              {{ action.label }}
-            </el-button>
-            <span v-if="!rowActions.some((action) => actionVisible(action, row))">-</span>
+            <RowActions :row="row" :actions="rowActions" empty-text="-" @run-action="runAction" />
           </template>
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无告警数据" />
+          <EmptyState title="暂无告警数据" description="规则命中异常时会在这里生成告警。" />
         </template>
       </el-table>
 
       <div class="alerts-pagination">
+        <span class="alerts-total">共 {{ total }} 条</span>
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
           :total="total"
           :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
+          layout="sizes, prev, pager, next, jumper"
           @current-change="load"
           @size-change="search"
         />
       </div>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .alerts-card {
-  background: var(--el-bg-color);
-  border-radius: 8px;
+  overflow: hidden;
 }
 .alerts-toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
 .alerts-search {
   width: 260px;
@@ -233,7 +219,14 @@ async function runAction(action: ActionDef, row: Record<string, unknown>): Promi
 }
 .alerts-pagination {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.alerts-total {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 </style>

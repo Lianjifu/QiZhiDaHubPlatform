@@ -164,7 +164,7 @@ async function copyPassword(): Promise<void> {
     <CrudPage ref="crudRef" :def="membersResource" />
 
     <!-- 邀请成员 -->
-    <el-dialog v-model="inviteVisible" title="邀请成员" width="560px" destroy-on-close>
+    <el-dialog append-to-body v-model="inviteVisible" title="邀请成员" width="560px" destroy-on-close>
       <el-form label-width="90px" @submit.prevent>
         <el-form-item label="邮箱" required>
           <el-input v-model="inviteForm.email" placeholder="成员的工作邮箱" clearable />
@@ -211,7 +211,7 @@ async function copyPassword(): Promise<void> {
     </el-dialog>
 
     <!-- 初始口令：只展示这一次 -->
-    <el-dialog v-model="passwordVisible" title="邀请成功" width="520px" destroy-on-close>
+    <el-dialog append-to-body v-model="passwordVisible" title="邀请成功" width="520px" destroy-on-close>
       <el-alert
         type="warning"
         show-icon
@@ -232,7 +232,7 @@ async function copyPassword(): Promise<void> {
     </el-dialog>
 
     <!-- 重置密码 -->
-    <el-dialog v-model="resetVisible" title="重置密码" width="520px" destroy-on-close>
+    <el-dialog append-to-body v-model="resetVisible" title="重置密码" width="520px" destroy-on-close>
       <el-form label-width="100px" @submit.prevent>
         <el-form-item label="新密码" required>
           <el-input
@@ -258,7 +258,7 @@ async function copyPassword(): Promise<void> {
     </el-dialog>
 
     <!-- 批量导入 -->
-    <el-dialog v-model="importVisible" title="批量导入成员" width="640px" destroy-on-close>
+    <el-dialog append-to-body v-model="importVisible" title="批量导入成员" width="640px" destroy-on-close>
       <el-alert
         type="info"
         show-icon

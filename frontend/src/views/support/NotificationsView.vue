@@ -7,6 +7,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { httpGet, httpPage, httpPost } from '@/api/client'
 import { formatDateTime } from '@/utils/format'
@@ -111,7 +112,7 @@ async function markAllRead(): Promise<void> {
       </template>
     </PageHeader>
 
-    <div class="notification-card">
+    <div class="notification-card saas-card">
       <div class="notification-toolbar">
         <el-input
           v-model="keyword"
@@ -127,9 +128,8 @@ async function markAllRead(): Promise<void> {
       <el-table
         v-loading="loading"
         :data="rows"
-        border
-        stripe
         row-key="id"
+        class="notification-grid"
         :row-class-name="rowClassName"
       >
         <el-table-column
@@ -181,17 +181,18 @@ async function markAllRead(): Promise<void> {
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无通知" />
+          <EmptyState title="暂无通知" description="新的告警、公告与账单事件会出现在这里。" />
         </template>
       </el-table>
 
       <div class="notification-pagination">
+        <span class="notification-total">共 {{ total }} 条</span>
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
           :total="total"
           :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
+          layout="sizes, prev, pager, next, jumper"
           @current-change="load"
           @size-change="search"
         />
@@ -202,23 +203,29 @@ async function markAllRead(): Promise<void> {
 
 <style scoped>
 .notification-card {
-  background: var(--el-bg-color);
-  border-radius: 8px;
-  padding: 16px;
+  overflow: hidden;
 }
 .notification-toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 12px;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
 .notification-search {
   width: 260px;
 }
 .notification-pagination {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.notification-total {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 :deep(.notification-row--unread) {
   background: var(--el-color-warning-light-9) !important;

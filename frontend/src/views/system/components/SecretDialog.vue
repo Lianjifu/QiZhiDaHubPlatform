@@ -31,7 +31,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <el-dialog
+  <el-dialog append-to-body
     :model-value="modelValue"
     :title="scene === 'rotate' ? '密钥已轮换' : '密钥已创建'"
     width="560px"

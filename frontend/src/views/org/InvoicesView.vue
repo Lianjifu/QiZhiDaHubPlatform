@@ -70,7 +70,7 @@ async function submitGenerate(): Promise<void> {
     <PageHeader title="发票" description="账单与用量同源，按期间用量出账后可开具" />
     <CrudPage ref="crudRef" :def="invoicesResource" />
 
-    <el-dialog v-model="generateVisible" title="按用量出账" width="560px" destroy-on-close>
+    <el-dialog append-to-body v-model="generateVisible" title="按用量出账" width="560px" destroy-on-close>
       <el-alert
         type="info"
         show-icon

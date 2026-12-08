@@ -92,7 +92,7 @@ async function submitDecision(): Promise<void> {
 
     <CrudPage ref="crudRef" :def="def" />
 
-    <el-dialog
+    <el-dialog append-to-body
       v-model="decisionVisible"
       title="处理内容审核"
       width="520px"
