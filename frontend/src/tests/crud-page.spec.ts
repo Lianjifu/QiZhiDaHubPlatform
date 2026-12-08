@@ -41,12 +41,30 @@ function lastDialog(): HTMLElement {
   return dialog
 }
 
+/** 消息确认框（删除二次确认）。 */
+function lastMessageBox(): HTMLElement {
+  const boxes = Array.from(document.querySelectorAll<HTMLElement>('.el-message-box'))
+  const box = boxes[boxes.length - 1]
+  if (!box) throw new Error('未找到确认框')
+  return box
+}
+
 /** 点击弹窗里的按钮。 */
 function clickDialogButton(dialog: HTMLElement, text: string): void {
   const button = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
     (b) => b.textContent?.trim() === text,
   )
   if (!button) throw new Error(`未找到按钮「${text}」`)
+  button.click()
+}
+
+/** 点击确认框里的按钮。 */
+function clickMessageBoxButton(text: string): void {
+  const box = lastMessageBox()
+  const button = Array.from(box.querySelectorAll<HTMLButtonElement>('button')).find(
+    (b) => b.textContent?.trim() === text,
+  )
+  if (!button) throw new Error(`未找到确认框按钮「${text}」`)
   button.click()
 }
 
@@ -151,6 +169,68 @@ describe('CrudPage', () => {
     expect(seen.length).toBeGreaterThan(0)
     expect(seen[0].id).toBe('1')
     expect(seen[0].name).toBe('第一条')
+  })
+
+
+  it('删除前二次确认，确认后才调删除接口', async () => {
+    deleteOne.mockResolvedValue({ id: '1' })
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === '删除')!.trigger('click')
+    await flushPromises()
+
+    // 确认框出现，且此时还没调删除接口
+    expect(lastMessageBox().textContent).toContain('确认删除')
+    expect(deleteOne).not.toHaveBeenCalled()
+
+    clickMessageBoxButton('删除')
+    await flushPromises()
+    expect(deleteOne).toHaveBeenCalledWith('/demo/items', '1')
+    // 删除成功后重新拉列表
+    expect(fetchList).toHaveBeenCalledTimes(2)
+  })
+
+  it('取消二次确认时不调删除接口', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === '删除')!.trigger('click')
+    await flushPromises()
+    clickMessageBoxButton('取消')
+    await flushPromises()
+    expect(deleteOne).not.toHaveBeenCalled()
+  })
+
+  it('删除接口报错时保留列表数据且不提示成功', async () => {
+    deleteOne.mockRejectedValue(new Error('删除失败'))
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === '删除')!.trigger('click')
+    await flushPromises()
+    clickMessageBoxButton('删除')
+    await flushPromises()
+    expect(deleteOne).toHaveBeenCalled()
+    // 报错时不刷新列表，行还在
+    expect(fetchList).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('第一条')
+  })
+
+  it('新建接口报错时表单弹窗不关闭', async () => {
+    createOne.mockRejectedValue(new Error('创建失败'))
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === '新建示例')!.trigger('click')
+    await flushPromises()
+    const dialog = lastDialog()
+    const input = dialog.querySelector<HTMLInputElement>('input')!
+    input.value = '新名称'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    clickDialogButton(dialog, '确定')
+    await flushPromises()
+    expect(createOne).toHaveBeenCalled()
+    // 失败后弹窗仍在，列表也不刷新
+    expect(document.querySelectorAll('.el-dialog').length).toBeGreaterThan(0)
+    expect(fetchList).toHaveBeenCalledTimes(1)
   })
 
   it('新建时调用创建接口', async () => {

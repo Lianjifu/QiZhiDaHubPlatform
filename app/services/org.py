@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import BusinessError, ConflictError, NotFoundError
 from app.core.pagination import PageParams
 from app.core.security import hash_password
+from app.core.time import as_utc
 from app.models.observability import CostRecord
 from app.models.org import (
     Department,
@@ -29,11 +30,6 @@ from app.models.org import (
 from app.models.support import Notification
 from app.services.base import CrudService, transaction
 from app.services.notification import NotificationService
-
-
-def _as_utc(value: datetime) -> datetime:
-    """SQLite 不保存时区信息，读回的 datetime 是 naive 的，按 UTC 补齐后再比较。"""
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 async def _username_taken(session: AsyncSession, username: str) -> bool:
@@ -306,7 +302,7 @@ class SubscriptionService(CrudService[Subscription]):
         reminded = 0
 
         for subscription in subscriptions:
-            end_at = _as_utc(subscription.end_at)
+            end_at = as_utc(subscription.end_at)
             if end_at <= now:
                 subscription.status = "expired"
                 expired += 1

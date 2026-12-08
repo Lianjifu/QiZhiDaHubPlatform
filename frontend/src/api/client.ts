@@ -71,13 +71,18 @@ export function unwrap<T>(body: ApiResponse<T>): T {
   throw new ApiError(body.code, body.message || '请求失败', body.request_id)
 }
 
-/** 把传输层错误归一为 ApiError。 */
+/** 把传输层错误归一为 ApiError。响应体带业务文案时优先用后端原文。 */
 export function normalizeError(error: AxiosError): ApiError {
   const status = error.response?.status
   if (status === 401) {
     clearTokens()
     unauthorizedHandler?.()
     return new ApiError(ERROR_CODES.UNAUTHORIZED, '登录已失效，请重新登录')
+  }
+  const body = error.response?.data as ApiResponse<unknown> | undefined
+  if (body && typeof body === 'object' && 'code' in body && body.code !== 0) {
+    // 后端已经把业务原因写进 message，这里原样透出
+    return new ApiError(body.code, body.message || '请求失败', body.request_id)
   }
   const message = error.response
     ? `请求失败（${status}）`
@@ -88,7 +93,15 @@ export function normalizeError(error: AxiosError): ApiError {
 }
 
 instance.interceptors.response.use(
-  (response) => unwrap(response.data as ApiResponse<unknown>) as never,
+  (response) => {
+    try {
+      return unwrap(response.data as ApiResponse<unknown>) as never
+    } catch (error) {
+      // HTTP 200 但业务码非 0：同样要把后端文案提示出来
+      if (error instanceof ApiError) ElMessage.error(error.message)
+      throw error
+    }
+  },
   (error: AxiosError) => {
     const apiError = normalizeError(error)
     ElMessage.error(apiError.message)

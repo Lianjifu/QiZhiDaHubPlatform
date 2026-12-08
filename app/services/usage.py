@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time import as_utc
 from app.models.catalog import ModelEntry
 from app.models.observability import CostRecord, RequestLog, UsageRecord
 from app.models.system import ApiKey
@@ -167,7 +168,8 @@ class UsageIngestService:
 
         now = datetime.now(UTC)
         for quota in (await self.session.execute(stmt)).scalars().all():
-            if quota.reset_at and quota.reset_at <= now:
+            reset_at = as_utc(quota.reset_at)
+            if reset_at and reset_at <= now:
                 quota.used_value = 0.0
                 quota.reset_at = self._next_reset(quota.reset_cycle, now)
             if quota.quota_type == "tokens":

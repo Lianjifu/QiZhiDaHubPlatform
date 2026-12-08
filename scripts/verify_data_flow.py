@@ -79,6 +79,212 @@ def uid(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:8]}"
 
 
+
+def crud_round_trip(token, path, payload, update, changed_field, expected, dup_payload=None, dup_label=None):
+    """走一遍「创建 → 读取 → 更新 → 再读校验 → 删除 → 再读 404」。
+
+    唯一键冲突要在删除之前验证——软删之后同名记录不算重复。
+    """
+    status, created = api("POST", path, payload, token=token)
+    if not check(
+        f"{path} 新建成功",
+        status == 201 and created.get("data", {}).get("id"),
+        str(created)[:140],
+    ):
+        return None
+    item_id = created["data"]["id"]
+
+    if dup_payload is not None:
+        status, dup = api("POST", path, dup_payload, token=token)
+        check(
+            dup_label or f"{path} 唯一键冲突返回 409",
+            status == 409 and dup.get("code") == 10409,
+            str(dup)[:120],
+        )
+
+    status, _ = api("GET", f"{path}/{item_id}", token=token)
+    check(f"{path} 详情可读", status == 200, str(status))
+
+    status, updated = api("PUT", f"{path}/{item_id}", update, token=token)
+    check(
+        f"{path} 可修改",
+        status == 200 and updated.get("data", {}).get(changed_field) == expected,
+        str(updated)[:140],
+    )
+
+    status, reread = api("GET", f"{path}/{item_id}", token=token)
+    check(
+        f"{path} 修改已落库",
+        status == 200 and reread.get("data", {}).get(changed_field) == expected,
+        str(reread)[:140],
+    )
+
+    status, _ = api("DELETE", f"{path}/{item_id}", token=token)
+    check(f"{path} 可删除", status == 200, str(status))
+
+    status, _ = api("GET", f"{path}/{item_id}", token=token)
+    check(f"{path} 删除后不可读", status == 404, str(status))
+    return item_id
+
+
+def verify_domain_crud(token):
+    """十个业务域各抽一个资源，跑完整增删改查与报错。"""
+    section("全域增删改查")
+
+    # 模型资源
+    code = uid("prov")
+    payload = {
+        "code": code,
+        "name": "冒烟厂商",
+        "provider_type": "openai",
+        "protocol": "openai-compatible",
+        "base_url": "https://api.example.com/v1",
+    }
+    crud_round_trip(
+        token,
+        "/catalog/providers",
+        payload,
+        {"name": "冒烟厂商-改"},
+        "name",
+        "冒烟厂商-改",
+        dup_payload=payload,
+        dup_label="模型资源 · 唯一编码冲突返回 409",
+    )
+
+    # 路由策略
+    fb_code = uid("fb")
+    crud_round_trip(
+        token,
+        "/routing/fallback-policies",
+        {"name": "冒烟降级", "code": fb_code},
+        {"max_retries": 4},
+        "max_retries",
+        4,
+        dup_payload={"name": "冒烟降级2", "code": fb_code},
+        dup_label="路由策略 · 唯一编码冲突返回 409",
+    )
+
+    # 流量管控
+    instance_id = uid("gw")
+    crud_round_trip(
+        token,
+        "/traffic/gateway-instances",
+        {"instance_id": instance_id, "name": "冒烟网关", "version": "1.0.0"},
+        {"version": "1.0.1"},
+        "version",
+        "1.0.1",
+        dup_payload={"instance_id": instance_id, "name": "冒烟网关2"},
+        dup_label="流量管控 · 唯一实例号冲突返回 409",
+    )
+
+    # 观测与成本（只读资源，写入走数据面内部接口）
+    status, logs = api("GET", "/observability/request-logs?page=1&page_size=1", token=token)
+    check("观测与成本 · 调用明细可读", status == 200 and logs.get("data", {}).get("total", 0) > 0, str(logs)[:120])
+    status, usage = api("GET", "/observability/usage-records?page=1&page_size=1", token=token)
+    check("观测与成本 · 用量记录可读", status == 200 and usage.get("data", {}).get("total", 0) > 0, str(usage)[:120])
+    status, cost = api("GET", "/observability/cost-records?page=1&page_size=1", token=token)
+    check("观测与成本 · 成本记录可读", status == 200 and cost.get("data", {}).get("total", 0) > 0, str(cost)[:120])
+
+    # 安全合规
+    crud_round_trip(
+        token,
+        "/security/guardrail-rules",
+        {"name": "冒烟护栏", "code": uid("gr"), "rule_type": "keyword"},
+        {"action": "block"},
+        "action",
+        "block",
+    )
+    status, invalid = api("POST", "/security/guardrail-rules", {"name": "缺字段"}, token=token)
+    check("安全合规 · 缺必填字段返回 422", status == 422 and invalid.get("code") == 10001, str(invalid)[:120])
+
+    # 异常与告警
+    crud_round_trip(
+        token,
+        "/system/alert-rules",
+        {"name": uid("冒烟告警规则"), "metric": "error_rate", "comparator": "gt", "threshold": 0.5},
+        {"threshold": 0.6},
+        "threshold",
+        0.6,
+    )
+    status, invalid = api("POST", "/system/alert-rules", {"name": "缺指标"}, token=token)
+    check("异常与告警 · 缺必填字段返回 422", status == 422 and invalid.get("code") == 10001, str(invalid)[:120])
+
+    # 变更与审计
+    status, created = api(
+        "POST",
+        "/audit/change-requests",
+        {"change_type": "route", "title": uid("冒烟变更"), "reason": "冒烟", "resource_type": "route"},
+        token=token,
+    )
+    change_id = created.get("data", {}).get("id")
+    check("变更与审计 · 新建变更申请", status == 201 and change_id, str(created)[:120])
+    if change_id:
+        status, approved = api(
+            "POST", f"/audit/change-requests/{change_id}/approve", {"comment": "冒烟通过"}, token=token
+        )
+        check("变更与审计 · 审批通过", status == 200, str(approved)[:120])
+        status, rejected = api(
+            "POST", f"/audit/change-requests/{change_id}/reject", {"comment": "重复操作"}, token=token
+        )
+        check("变更与审计 · 非待审批驳回返回 400", status == 400 and rejected.get("code") == 10002, str(rejected)[:120])
+
+    # 组织与账户
+    plan_code = uid("plan")
+    crud_round_trip(
+        token,
+        "/org/plans",
+        {"code": plan_code, "name": "冒烟套餐"},
+        {"price_monthly": 88.0},
+        "price_monthly",
+        88.0,
+        dup_payload={"code": plan_code, "name": "冒烟套餐2"},
+        dup_label="组织与账户 · 唯一套餐编码冲突返回 409",
+    )
+
+    # 平台设置
+    crud_round_trip(
+        token,
+        "/system/notify-channels",
+        {"name": uid("冒烟通知渠道"), "channel_type": "webhook"},
+        {"name": "冒烟通知渠道-改"},
+        "name",
+        "冒烟通知渠道-改",
+    )
+    status, invalid = api("POST", "/system/notify-channels", {"name": "缺类型"}, token=token)
+    check("平台设置 · 缺必填字段返回 422", status == 422 and invalid.get("code") == 10001, str(invalid)[:120])
+
+    # 运营支持
+    crud_round_trip(
+        token,
+        "/support/tickets",
+        {"title": uid("冒烟工单")},
+        {"priority": "high"},
+        "priority",
+        "high",
+    )
+    status, invalid = api("POST", "/support/tickets", {}, token=token)
+    check("运营支持 · 缺必填字段返回 422", status == 422 and invalid.get("code") == 10001, str(invalid)[:120])
+
+    # 变更管控：受控资源不能直接改
+    status, route = api(
+        "POST",
+        "/routing/routes",
+        {"name": "冒烟受控路由", "code": uid("route"), "target_ids": []},
+        token=token,
+    )
+    route_id = route.get("data", {}).get("id")
+    check("变更管控 · 受控路由可新建", status == 201 and route_id, str(route)[:120])
+    if route_id:
+        status, blocked = api("PUT", f"/routing/routes/{route_id}", {"name": "改名"}, token=token)
+        check(
+            "变更管控 · 直接改路由被拦下返回 400",
+            status == 400 and blocked.get("code") == 10002,
+            str(blocked)[:120],
+        )
+        status, _ = api("DELETE", f"/routing/routes/{route_id}", token=token)
+        check("变更管控 · 受控路由删除同样被拦下", status == 400, str(status))
+
+
 def main() -> int:
     # ---------------------------------------------------------- 登录与会话
     section("登录与会话")
@@ -545,6 +751,9 @@ def main() -> int:
     check("订阅巡检可执行", status == 200 and "expired" in _["data"], str(_)[:120])
     status, alerted = api("POST", f"{INTERNAL}/internal/alert-evaluation", internal=True)
     check("告警求值可触发", status == 200, str(alerted)[:120])
+
+    # ---------------------------------------------------------- 全域增删改查
+    verify_domain_crud(token)
 
     # ---------------------------------------------------------- 汇总
     print("\n" + "=" * 64)
