@@ -1,0 +1,173 @@
+/**
+ * 设计令牌。
+ *
+ * 对齐「数字伙伴平台」设计系统 v2.0：靛紫主色 + slate 中性色 +
+ * SaaS 阴影描边（用 ring 阴影代替硬边框）+ 半透明玻璃壳层。
+ * Element Plus 的主题变量在同一层覆盖，组件里不再写死颜色。
+ */
+
+:root {
+  /* ---------------------------------------------------------- 品牌（靛紫） */
+  --brand: #4f46e5;
+  --brand-light: #eef2ff;
+  --brand-hover: #4338ca;
+  --brand-active: #3730a3;
+  --brand-50: #eef2ff;
+  --brand-100: #e0e7ff;
+  --brand-200: #c7d2fe;
+  --brand-300: #a5b4fc;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+  --brand-800: #3730a3;
+
+  /* ---------------------------------------------------------- 中性 */
+  --bg: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-hover: #f1f5f9;
+  --surface-1: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* ---------------------------------------------------------- 文字 */
+  --text: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-primary: var(--text);
+  --text-tertiary: var(--text-muted);
+
+  /* ---------------------------------------------------------- SaaS 阴影描边 */
+  --saas-ring: 0 0 0 1px rgb(15 23 42 / 6%);
+  --saas-ring-hover: 0 0 0 1px rgb(15 23 42 / 10%);
+  --saas-ring-focus: 0 0 0 1px rgb(15 23 42 / 14%), 0 0 0 4px rgb(15 23 42 / 5%);
+  --saas-elev-1: 0 1px 2px rgb(15 23 42 / 4%);
+  --saas-elev-2: 0 2px 8px rgb(15 23 42 / 6%), 0 1px 2px rgb(15 23 42 / 4%);
+  --saas-elev-focus: 0 4px 16px rgb(15 23 42 / 8%), 0 1px 3px rgb(15 23 42 / 4%);
+  --saas-divider: inset 0 1px 0 rgb(15 23 42 / 6%);
+  /* 卡片：半透明表面 + 柔和投影，悬停时投影加深 */
+  --card-shadow: 0 10px 30px rgb(15 23 42 / 5.5%);
+  --card-shadow-hover: 0 18px 40px rgb(15 23 42 / 10%);
+
+  /* ---------------------------------------------------------- 玻璃壳层 */
+  --glass-bg: rgb(255 255 255 / 72%);
+  --glass-border: rgb(226 232 240 / 75%);
+  --glass-blur: 16px;
+
+  /* ---------------------------------------------------------- 状态色 */
+  --success: #10b981;
+  --success-bg: #d1fae5;
+  --success-fg: #047857;
+  --warning: #f59e0b;
+  --warning-bg: #fef3c7;
+  --warning-fg: #b45309;
+  --danger: #ef4444;
+  --danger-bg: #fee2e2;
+  --danger-fg: #b91c1c;
+  --info: #0ea5e9;
+  --info-bg: #e0f2fe;
+  --info-fg: #0369a1;
+  --purple: #8b5cf6;
+  --purple-bg: #ede9fe;
+  --purple-fg: #7c3aed;
+
+  /* ---------------------------------------------------------- 图表语义色 */
+  --chart-grid: #e2e8f0;
+  --chart-success: #10b981;
+  --chart-info: #0ea5e9;
+  --chart-purple: #8b5cf6;
+  --chart-warning: #f59e0b;
+  --chart-neutral: #94a3b8;
+
+  /* ---------------------------------------------------------- 圆角 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* ---------------------------------------------------------- 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* ---------------------------------------------------------- 尺寸 */
+  --topbar-height: 60px;
+  --sidebar-width: 200px;
+  --sidebar-collapsed-width: 72px;
+  --row-height: 44px;
+  --content-max-width: 1440px;
+
+  /* ---------------------------------------------------------- 动效 */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+
+  /* ---------------------------------------------------------- 字体 */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Monaco, Consolas, monospace;
+
+  /* ---------------------------------------------------------- Element Plus 主题覆盖 */
+  --el-color-primary: var(--brand);
+  --el-color-primary-light-3: var(--brand-400);
+  --el-color-primary-light-5: var(--brand-300);
+  --el-color-primary-light-7: var(--brand-200);
+  --el-color-primary-light-8: var(--brand-100);
+  --el-color-primary-light-9: var(--brand-50);
+  --el-color-primary-dark-2: var(--brand-active);
+
+  --el-color-success: var(--success);
+  --el-color-warning: var(--warning);
+  --el-color-danger: var(--danger);
+  --el-color-error: var(--danger);
+  --el-color-info: var(--text-muted);
+
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-muted);
+
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--border);
+  --el-border-color-extra-light: var(--surface-2);
+
+  --el-bg-color: var(--bg);
+  --el-bg-color-page: var(--bg-elevated);
+  --el-bg-color-overlay: var(--bg);
+  --el-fill-color: var(--surface-2);
+  --el-fill-color-light: var(--surface-2);
+  --el-fill-color-lighter: var(--surface-2);
+  --el-fill-color-blank: var(--bg);
+  --el-fill-color-dark: var(--bg-hover);
+  --el-mask-color: rgb(15 23 42 / 45%);
+
+  --el-border-radius-base: var(--radius-md);
+  --el-border-radius-small: var(--radius-sm);
+  --el-border-radius-round: var(--radius-full);
+
+  --el-font-size-base: 13.5px;
+  --el-font-size-small: 13px;
+  --el-font-size-extra-small: 12px;
+  --el-font-size-medium: 15px;
+  --el-font-size-large: 16px;
+
+  --el-box-shadow-light: var(--saas-elev-1);
+  --el-box-shadow: var(--saas-elev-2);
+  --el-box-shadow-lighter: var(--saas-elev-1);
+  --el-box-shadow-dark: var(--saas-elev-focus);
+
+  --el-disabled-bg-color: var(--surface-2);
+  --el-disabled-text-color: var(--text-muted);
+  --el-disabled-border-color: var(--border);
+}

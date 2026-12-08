@@ -7,6 +7,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/EmptyState.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import { createOne, deleteOne, fetchList, updateOne } from '@/api/resources'
 import { hasPermission } from '@/utils/permission'
@@ -45,6 +46,9 @@ const canWrite = computed(
 )
 
 const visibleDialogDefs = computed(() => props.def.dialogs ?? [])
+
+/** 首屏加载时用骨架屏代替表格，避免转圈 */
+const showSkeleton = computed(() => loading.value && rows.value.length === 0)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -192,7 +196,7 @@ defineExpose({ reload: load })
 </script>
 
 <template>
-  <div class="crud-page">
+  <div class="crud-page saas-card">
     <div class="crud-toolbar">
       <el-input
         v-model="keyword"
@@ -201,8 +205,8 @@ defineExpose({ reload: load })
         clearable
         @keyup.enter="search"
       />
-      <el-button type="primary" @click="search">搜索</el-button>
-      <el-button @click="resetSearch">重置</el-button>
+      <el-button type="primary" plain @click="search">搜索</el-button>
+      <el-button text @click="resetSearch">重置</el-button>
       <div class="crud-toolbar-right">
         <el-button
           v-for="action in def.toolbarActions ?? []"
@@ -219,12 +223,21 @@ defineExpose({ reload: load })
       </div>
     </div>
 
+    <!-- 首屏骨架屏 -->
+    <div v-if="showSkeleton" class="crud-skeleton">
+      <el-skeleton v-for="index in 6" :key="index" animated>
+        <template #template>
+          <el-skeleton-item variant="text" style="width: 60%" />
+        </template>
+      </el-skeleton>
+    </div>
+
     <el-table
+      v-show="!showSkeleton"
       v-loading="loading"
       :data="rows"
-      border
-      stripe
       row-key="id"
+      class="crud-table"
       @sort-change="handleSortChange"
     >
       <el-table-column
@@ -248,19 +261,11 @@ defineExpose({ reload: load })
           <span v-else-if="column.type === 'datetime'">{{
             formatDateTime(row[column.prop] as string)
           }}</span>
-          <span v-else-if="column.type === 'date'">{{
-            formatDate(row[column.prop] as string)
-          }}</span>
-          <span v-else-if="column.type === 'money'">{{
-            formatMoney(row[column.prop] as number)
-          }}</span>
+          <span v-else-if="column.type === 'date'">{{ formatDate(row[column.prop] as string) }}</span>
+          <span v-else-if="column.type === 'money'">{{ formatMoney(row[column.prop] as number) }}</span>
           <span v-else-if="column.type === 'number'">{{ row[column.prop] ?? '-' }}</span>
-          <span v-else-if="column.type === 'bool'">
-            {{ row[column.prop] ? '是' : '否' }}
-          </span>
-          <span v-else-if="column.type === 'json'">{{
-            formatJson(row[column.prop] as never)
-          }}</span>
+          <span v-else-if="column.type === 'bool'">{{ row[column.prop] ? '是' : '否' }}</span>
+          <span v-else-if="column.type === 'json'">{{ formatJson(row[column.prop] as never) }}</span>
           <span v-else-if="column.type === 'duration'">{{
             formatDuration(row[column.prop] as number)
           }}</span>
@@ -296,7 +301,7 @@ defineExpose({ reload: load })
             :key="action.label"
             link
             :type="action.type || 'primary'"
-            @click="action.dialog ? openDialog(action.dialog) : runAction(action, row)"
+            @click="action.dialog ? openDialog(action.dialog, row) : runAction(action, row)"
           >
             {{ action.label }}
           </el-button>
@@ -304,25 +309,25 @@ defineExpose({ reload: load })
       </el-table-column>
 
       <template #empty>
-        <el-empty :description="`暂无${def.title}数据`">
-          <el-button
-            v-if="def.creatable !== false && canWrite"
-            type="primary"
-            @click="openCreate"
-          >
-            新建{{ def.title }}
-          </el-button>
-        </el-empty>
+        <EmptyState
+          :title="`暂无${def.title}数据`"
+          description="可以新建一条记录，或调整筛选条件后重试。"
+        >
+          <template v-if="def.creatable !== false && canWrite" #action>
+            <el-button type="primary" @click="openCreate">新建{{ def.title }}</el-button>
+          </template>
+        </EmptyState>
       </template>
     </el-table>
 
-    <div class="crud-pagination">
+    <div class="crud-footer">
+      <span class="crud-total">共 {{ total }} 条</span>
       <el-pagination
         v-model:current-page="page"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
+        layout="sizes, prev, pager, next, jumper"
         @current-change="load"
         @size-change="search"
       />
@@ -356,28 +361,43 @@ defineExpose({ reload: load })
 
 <style scoped>
 .crud-page {
-  background: var(--el-bg-color);
-  border-radius: 8px;
-  padding: 16px;
+  overflow: hidden;
 }
 .crud-toolbar {
   display: flex;
-  gap: 8px;
   align-items: center;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
   flex-wrap: wrap;
 }
 .crud-search {
-  width: 260px;
+  width: 240px;
 }
 .crud-toolbar-right {
   margin-left: auto;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
-.crud-pagination {
+.crud-table {
+  width: 100%;
+}
+.crud-skeleton {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.crud-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.crud-total {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 </style>

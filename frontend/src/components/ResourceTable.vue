@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 只读列表：审计日志、调用明细、权限码表等无写入语义的资源。 */
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { fetchList } from '@/api/resources'
 import {
   formatDate,
@@ -32,6 +33,9 @@ const pageSize = ref(20)
 const keyword = ref('')
 /** 排序，格式 `字段:asc|desc`，与后端 `PageParams.sort` 对齐 */
 const sort = ref<string | undefined>(undefined)
+
+/** 首屏加载时用骨架屏代替表格，避免转圈 */
+const showSkeleton = computed(() => loading.value && rows.value.length === 0)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -77,7 +81,7 @@ function handleSortChange(payload: { prop: string | null; order: string | null }
 </script>
 
 <template>
-  <div class="resource-table">
+  <div class="resource-table saas-card">
     <div v-if="showSearch" class="resource-toolbar">
       <el-input
         v-model="keyword"
@@ -86,15 +90,23 @@ function handleSortChange(payload: { prop: string | null; order: string | null }
         clearable
         @keyup.enter="search"
       />
-      <el-button type="primary" @click="search">搜索</el-button>
+      <el-button type="primary" plain @click="search">搜索</el-button>
+    </div>
+
+    <div v-if="showSkeleton" class="resource-skeleton">
+      <el-skeleton v-for="index in 6" :key="index" animated>
+        <template #template>
+          <el-skeleton-item variant="text" style="width: 60%" />
+        </template>
+      </el-skeleton>
     </div>
 
     <el-table
+      v-show="!showSkeleton"
       v-loading="loading"
       :data="rows"
-      border
-      stripe
       row-key="id"
+      class="resource-grid"
       @sort-change="handleSortChange"
     >
       <el-table-column
@@ -134,17 +146,18 @@ function handleSortChange(payload: { prop: string | null; order: string | null }
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="暂无数据" />
+        <EmptyState title="暂无数据" description="调整筛选条件后重试，或等待数据写入。" />
       </template>
     </el-table>
 
     <div class="resource-pagination">
+      <span class="resource-total">共 {{ total }} 条</span>
       <el-pagination
         v-model:current-page="page"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
+        layout="sizes, prev, pager, next, jumper"
         @current-change="load"
         @size-change="search"
       />
@@ -154,21 +167,34 @@ function handleSortChange(payload: { prop: string | null; order: string | null }
 
 <style scoped>
 .resource-table {
-  background: var(--el-bg-color);
-  border-radius: 8px;
-  padding: 16px;
+  overflow: hidden;
 }
 .resource-toolbar {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
 }
 .resource-search {
-  width: 260px;
+  width: 240px;
+}
+.resource-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
 }
 .resource-pagination {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.resource-total {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 </style>

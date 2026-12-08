@@ -1,6 +1,11 @@
 <script setup lang="ts">
-/** 控制台布局：侧边栏、顶栏、内容区。 */
-import { computed, onMounted, reactive, ref } from 'vue'
+/**
+ * 控制台骨架。
+ *
+ * 对齐「数字伙伴平台」：60px 毛玻璃顶栏 + 可折叠侧边栏（200 / 72），
+ * 账号入口在侧栏底部，顶栏右侧只留全局搜索与通知。
+ */
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MENU } from '@/router/menu'
@@ -16,6 +21,10 @@ const auth = useAuthStore()
 
 const unread = ref(0)
 
+/** 侧边栏折叠状态，记忆到本地。 */
+const COLLAPSE_KEY = 'dahub_sidebar_collapsed'
+if (localStorage.getItem(COLLAPSE_KEY) === '1') app.collapsed = true
+
 const visibleMenu = computed(() =>
   MENU.map((group) => ({
     ...group,
@@ -25,9 +34,70 @@ const visibleMenu = computed(() =>
   })).filter((group) => group.children.length > 0),
 )
 
-const activeMenu = computed(() => route.path)
+const accountMeta = computed(() => {
+  const role = auth.roles[0] ?? '成员'
+  return auth.organization?.name ?? role
+})
 
-const currentTitle = computed(() => (route.meta.title as string) || '概览')
+/** ---------------------------------------------------------- 全局搜索 */
+const searchOpen = ref(false)
+const keyword = ref('')
+
+const searchIndex = computed(() =>
+  visibleMenu.value.flatMap((group) =>
+    group.children.map((child) => ({
+      title: child.title,
+      group: group.title,
+      path: child.path,
+      icon: group.icon ?? 'Menu',
+    })),
+  ),
+)
+
+const searchHits = computed(() => {
+  const text = keyword.value.trim().toLowerCase()
+  if (!text) return searchIndex.value.slice(0, 8)
+  return searchIndex.value
+    .filter(
+      (item) =>
+        item.title.toLowerCase().includes(text) || item.group.toLowerCase().includes(text),
+    )
+    .slice(0, 8)
+})
+
+function openSearch(): void {
+  searchOpen.value = true
+}
+
+function closeSearch(): void {
+  searchOpen.value = false
+  keyword.value = ''
+}
+
+async function goto(path: string): Promise<void> {
+  closeSearch()
+  await router.push(path)
+}
+
+function onSearchKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') closeSearch()
+  if (event.key === 'Enter' && searchHits.value.length) void goto(searchHits.value[0].path)
+}
+
+/** ⌘K / Ctrl+K 唤起搜索。 */
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchOpen.value ? closeSearch() : openSearch()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  void loadUnread()
+})
+
+onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 
 async function loadUnread(): Promise<void> {
   if (!hasPermission('support:notification:read')) return
@@ -39,23 +109,7 @@ async function loadUnread(): Promise<void> {
   }
 }
 
-onMounted(loadUnread)
-
-async function handleLogout(): Promise<void> {
-  try {
-    await ElMessageBox.confirm('确认退出登录吗？', '退出登录', {
-      type: 'warning',
-      confirmButtonText: '退出',
-      cancelButtonText: '取消',
-    })
-  } catch {
-    return
-  }
-  await auth.logout()
-  ElMessage.success('已退出登录')
-  void router.push('/login')
-}
-
+/** ---------------------------------------------------------- 账号 */
 const pwdVisible = ref(false)
 const pwdForm = reactive({ old_password: '', new_password: '', confirm: '' })
 const pwdLoading = ref(false)
@@ -96,80 +150,136 @@ async function submitPassword(): Promise<void> {
     pwdLoading.value = false
   }
 }
+
+async function handleLogout(): Promise<void> {
+  try {
+    await ElMessageBox.confirm('确认退出登录吗？', '退出登录', {
+      type: 'warning',
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  await auth.logout()
+  ElMessage.success('已退出登录')
+  void router.push('/login')
+}
+
+function toggleSidebar(): void {
+  app.toggleSidebar()
+  localStorage.setItem(COLLAPSE_KEY, app.collapsed ? '1' : '0')
+}
 </script>
 
 <template>
-  <el-container class="layout">
-    <el-aside :width="app.collapsed ? '64px' : '220px'" class="layout-aside">
-      <div class="layout-brand">
-        <span class="layout-logo">企</span>
-        <span v-show="!app.collapsed" class="layout-title">管理中枢</span>
+  <div class="shell" :class="{ 'is-collapsed': app.collapsed }">
+    <!-- 顶栏：毛玻璃，跨整行 -->
+    <header class="topbar app-glass">
+      <div class="topbar-left">
+        <button class="icon-button" type="button" @click="toggleSidebar">
+          <el-icon><Fold /></el-icon>
+        </button>
+        <RouterLink to="/overview/dashboard" class="brand">
+          <span class="brand-logo">企</span>
+          <span v-show="!app.collapsed" class="brand-name">管理中枢</span>
+        </RouterLink>
       </div>
-      <el-menu
-        :default-active="activeMenu"
-        :collapse="app.collapsed"
-        :collapse-transition="false"
-        router
-        class="layout-menu"
-      >
-        <el-sub-menu v-for="group in visibleMenu" :key="group.path" :index="group.path">
-          <template #title>
-            <el-icon><component :is="group.icon" /></el-icon>
-            <span>{{ group.title }}</span>
-          </template>
-          <el-menu-item v-for="child in group.children" :key="child.path" :index="child.path">
-            {{ child.title }}
-          </el-menu-item>
-        </el-sub-menu>
-      </el-menu>
-    </el-aside>
 
-    <el-container>
-      <el-header class="layout-header">
-        <div class="layout-header-left">
-          <el-button text @click="app.toggleSidebar()">
-            <el-icon><Fold /></el-icon>
-          </el-button>
-          <span class="layout-page-title">{{ currentTitle }}</span>
+      <div class="topbar-search" :class="{ 'is-open': searchOpen }">
+        <el-icon class="search-icon"><Search /></el-icon>
+        <input
+          v-model="keyword"
+          type="text"
+          placeholder="搜索菜单与页面…"
+          @focus="openSearch"
+          @blur="closeSearch"
+          @keydown="onSearchKeydown"
+        />
+        <span class="search-shortcut">⌘K</span>
+        <div v-if="searchOpen" class="search-panel" @mousedown.prevent>
+          <div v-if="!searchHits.length" class="search-empty">没有匹配的菜单</div>
+          <button
+            v-for="hit in searchHits"
+            :key="hit.path"
+            class="search-hit"
+            type="button"
+            @click="goto(hit.path)"
+          >
+            <el-icon><component :is="hit.icon" /></el-icon>
+            <span class="search-hit-title">{{ hit.title }}</span>
+            <span class="search-hit-group">{{ hit.group }}</span>
+          </button>
         </div>
-        <div class="layout-header-right">
-          <RouterLink to="/support/notifications">
-            <el-badge :value="unread" :hidden="unread === 0" class="layout-badge">
-              <el-button text>
-                <el-icon><Bell /></el-icon>
-              </el-button>
-            </el-badge>
-          </RouterLink>
-          <el-dropdown>
-            <span class="layout-user">
-              <el-avatar :size="28">{{ auth.displayName.slice(0, 1) }}</el-avatar>
-              <span class="layout-user-name">{{ auth.displayName }}</span>
-              <el-icon><ArrowDown /></el-icon>
+      </div>
+
+      <div class="topbar-right">
+        <RouterLink to="/support/notifications" class="icon-button">
+          <el-badge :value="unread" :hidden="unread === 0">
+            <el-icon><Bell /></el-icon>
+          </el-badge>
+        </RouterLink>
+      </div>
+    </header>
+
+    <div class="shell-body">
+      <!-- 侧边栏 -->
+      <aside class="sidebar">
+        <nav class="sidebar-nav">
+          <div v-for="group in visibleMenu" :key="group.path" class="nav-group">
+            <div class="nav-group-title">
+              <el-icon><component :is="group.icon" /></el-icon>
+              <span>{{ group.title }}</span>
+            </div>
+            <RouterLink
+              v-for="child in group.children"
+              :key="child.path"
+              :to="child.path"
+              class="nav-item"
+              :class="{ 'is-active': route.path === child.path }"
+            >
+              <span class="nav-dot" />
+              <span class="nav-item-text">{{ child.title }}</span>
+            </RouterLink>
+          </div>
+        </nav>
+
+        <!-- 账号入口：侧栏底部 -->
+        <el-dropdown trigger="click" placement="top-start">
+          <button class="user-trigger" type="button">
+            <span class="user-avatar">{{ auth.displayName.slice(0, 1) }}</span>
+            <span v-show="!app.collapsed" class="user-info">
+              <span class="user-name">{{ auth.displayName }}</span>
+              <span class="user-meta">{{ accountMeta }}</span>
             </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item @click="openChangePassword">修改密码</el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </el-header>
+            <el-icon v-show="!app.collapsed" class="user-chevron"><ArrowDown /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item @click="openChangePassword">修改密码</el-dropdown-item>
+              <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </aside>
 
-      <el-main class="layout-main">
-        <RouterView />
-      </el-main>
-    </el-container>
+      <!-- 内容区 -->
+      <main class="content">
+        <div class="content-inner">
+          <RouterView />
+        </div>
+      </main>
+    </div>
 
     <el-dialog v-model="pwdVisible" title="修改密码" width="420px">
-      <el-form label-width="90px">
+      <el-form label-position="top">
         <el-form-item label="原密码">
           <el-input v-model="pwdForm.old_password" type="password" show-password />
         </el-form-item>
         <el-form-item label="新密码">
           <el-input v-model="pwdForm.new_password" type="password" show-password />
         </el-form-item>
-        <el-form-item label="确认密码">
+        <el-form-item label="确认新密码">
           <el-input v-model="pwdForm.confirm" type="password" show-password />
         </el-form-item>
       </el-form>
@@ -178,95 +288,331 @@ async function submitPassword(): Promise<void> {
         <el-button type="primary" :loading="pwdLoading" @click="submitPassword">确定</el-button>
       </template>
     </el-dialog>
-  </el-container>
+  </div>
 </template>
 
 <style scoped>
-.layout {
+.shell {
   height: 100vh;
+  display: grid;
+  grid-template-rows: var(--topbar-height) 1fr;
+  background: var(--bg-elevated);
 }
-.layout-aside {
-  background: #1f2733;
-  transition: width 0.2s;
-  overflow-x: hidden;
-}
-.layout-brand {
+
+/* ---------------------------------------------------------- 顶栏 */
+.topbar {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 56px;
-  padding: 0 16px;
-  color: #fff;
-  font-weight: 600;
-  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--saas-elev-1);
+  position: sticky;
+  top: 0;
+  z-index: 30;
 }
-.layout-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  background: var(--el-color-primary);
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: calc(var(--sidebar-width) - var(--space-4));
+}
+.icon-button {
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
-}
-.layout-title {
-  white-space: nowrap;
-}
-.layout-menu {
-  border-right: none;
+  border: none;
+  border-radius: var(--radius-md);
   background: transparent;
-  --el-menu-bg-color: transparent;
-  --el-menu-text-color: #c2ccd6;
-  --el-menu-hover-bg-color: rgb(255 255 255 / 6%);
-  --el-menu-active-color: #fff;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
-.layout-menu :deep(.el-sub-menu__title),
-.layout-menu :deep(.el-menu-item) {
-  height: 44px;
-  line-height: 44px;
+.icon-button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
 }
-.layout-menu :deep(.el-menu-item.is-active) {
-  background: var(--el-color-primary);
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: none;
+}
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--brand);
   color: #fff;
-}
-.layout-header {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  height: 56px;
-}
-.layout-header-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.layout-page-title {
-  font-size: 15px;
+  justify-content: center;
+  font-size: 13px;
   font-weight: 600;
 }
-.layout-header-right {
+.brand-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+
+/* ---------------------------------------------------------- 搜索 */
+.topbar-search {
+  position: relative;
+  flex: 1;
+  max-width: 420px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
-.layout-badge {
-  margin-right: 4px;
+.topbar-search.is-open {
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent);
 }
-.layout-user {
+.search-icon {
+  color: var(--text-muted);
+}
+.topbar-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+.topbar-search input::placeholder {
+  color: var(--text-muted);
+}
+.search-shortcut {
+  font-size: 11px;
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  padding: 1px 5px;
+  background: var(--bg);
+}
+.search-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--saas-elev-2);
+  padding: 6px;
+  z-index: 40;
+}
+.search-hit {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
   cursor: pointer;
-  color: var(--el-text-color-primary);
+  text-align: left;
 }
-.layout-user-name {
-  font-size: 14px;
+.search-hit:hover {
+  background: var(--brand-light);
+  color: var(--brand-hover);
 }
-.layout-main {
-  background: var(--el-fill-color-light);
+.search-hit-title {
+  flex: 1;
+}
+.search-hit-group {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.search-empty {
+  padding: 14px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------- 侧边栏 */
+.shell-body {
+  display: flex;
+  min-height: 0;
+}
+.sidebar {
+  width: var(--sidebar-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  transition: width 0.2s var(--ease);
+}
+.shell.is-collapsed .sidebar {
+  width: var(--sidebar-collapsed-width);
+}
+.sidebar-nav {
+  flex: 1;
   overflow-y: auto;
+  padding: var(--space-4) var(--space-3);
+}
+.nav-group + .nav-group {
+  margin-top: var(--space-4);
+}
+.nav-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.shell.is-collapsed .nav-group-title {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.shell.is-collapsed .nav-group-title span {
+  display: none;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-2);
+  margin-bottom: 2px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.nav-item.is-active {
+  background: var(--brand-light);
+  color: var(--brand-hover);
+  font-weight: 600;
+}
+.nav-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  flex: none;
+}
+.nav-item.is-active .nav-dot {
+  opacity: 1;
+}
+.shell.is-collapsed .nav-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.shell.is-collapsed .nav-item-text {
+  display: none;
+}
+
+/* ---------------------------------------------------------- 账号入口 */
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.12s ease;
+  text-align: left;
+}
+.user-trigger:hover {
+  background: var(--bg-hover);
+}
+.user-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--purple);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+.user-info {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.user-name {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-meta {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-chevron {
+  color: var(--text-muted);
+  flex: none;
+}
+
+/* ---------------------------------------------------------- 内容区 */
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+.content-inner {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-7) var(--space-8);
 }
 </style>

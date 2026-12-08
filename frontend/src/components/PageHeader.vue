@@ -1,18 +1,18 @@
 <script setup lang="ts">
-/** 页面标题栏：标题、说明与右侧操作区。 */
+/** 页头：标题、一句说明与右侧操作区。 */
 defineProps<{ title: string; description?: string }>()
 </script>
 
 <template>
-  <div class="page-header">
+  <header class="page-header">
     <div class="page-header-text">
-      <h2>{{ title }}</h2>
+      <h1>{{ title }}</h1>
       <p v-if="description">{{ description }}</p>
     </div>
     <div class="page-header-actions">
       <slot name="actions" />
     </div>
-  </div>
+  </header>
 </template>
 
 <style scoped>
@@ -20,17 +20,26 @@ defineProps<{ title: string; description?: string }>()
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
-.page-header-text h2 {
+.page-header-text h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 .page-header-text p {
-  margin: 6px 0 0;
-  color: var(--el-text-color-secondary);
+  margin: 5px 0 0;
+  color: var(--text-muted);
   font-size: 13px;
+  max-width: 76ch;
+}
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
 }
 </style>

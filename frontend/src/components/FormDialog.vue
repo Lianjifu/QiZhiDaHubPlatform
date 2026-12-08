@@ -149,10 +149,12 @@ defineExpose({ finish, submitting })
     :model-value="modelValue"
     :title="title"
     :width="width"
+    class="form-dialog"
+    align-center
     destroy-on-close
     @update:model-value="close"
   >
-    <el-form label-width="120px" @submit.prevent="submit">
+    <el-form label-position="top" @submit.prevent="submit">
       <el-form-item v-for="field in visibleFields" :key="field.name" :label="field.label">
         <el-input
           v-if="!field.type || ['text', 'password'].includes(field.type)"
@@ -237,7 +239,8 @@ defineExpose({ finish, submitting })
 
 <style scoped>
 .field-tip {
-  color: var(--el-text-color-secondary);
+  margin-top: 5px;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.5;
 }

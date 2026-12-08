@@ -74,53 +74,89 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .login-page {
-  height: 100vh;
+  position: relative;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1f2733 0%, #2d3b4f 60%, #35506b 100%);
+  padding: var(--space-6);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+/* 背景柔光，呼应参考平台的靛紫主色 */
+.login-page::before,
+.login-page::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.login-page::before {
+  width: 520px;
+  height: 520px;
+  top: -160px;
+  left: -120px;
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.login-page::after {
+  width: 460px;
+  height: 460px;
+  right: -140px;
+  bottom: -180px;
+  background: color-mix(in srgb, var(--purple) 18%, transparent);
 }
 .login-card {
+  position: relative;
   width: 400px;
-  background: var(--el-bg-color);
-  border-radius: 12px;
-  padding: 32px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+  padding: var(--space-7);
+  background: color-mix(in srgb, var(--surface-1) 92%, transparent);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--card-shadow-hover);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
 }
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
 }
 .login-logo {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
-  background: var(--el-color-primary);
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--brand) 0%, var(--purple) 100%);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 650;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 28%, transparent);
 }
 .login-brand h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text);
 }
 .login-brand p {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--text-muted);
 }
 .login-submit {
   width: 100%;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .login-tip {
-  margin: 16px 0 0;
+  margin: var(--space-5) 0 0;
   text-align: center;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--text-muted);
 }
 </style>

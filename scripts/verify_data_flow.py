@@ -110,15 +110,8 @@ def main() -> int:
     check("运营总览可读", status == 200 and "total_requests" in dash.get("data", {}), str(dash)[:120])
     status, trend = api("GET", "/overview/trend?metric=calls&days=7", token=token)
     check("运营趋势可读", status == 200 and "series" in trend.get("data", {}), str(trend)[:120])
-    status, alerts = api("GET", "/overview/alerts?page=1&page_size=10", token=token)
+    status, alerts = api("GET", "/overview/alerts?page=1&page_size=50", token=token)
     check("告警列表可分页读取", status == 200 and "items" in alerts.get("data", {}), str(alerts)[:120])
-    alert_items = alerts.get("data", {}).get("items", [])
-    if alert_items:
-        alert_id = alert_items[0]["id"]
-        status, _ = api("POST", f"/overview/alerts/{alert_id}/ack", token=token)
-        check("告警可确认（ack）", status == 200, str(status))
-        status, _ = api("POST", f"/overview/alerts/{alert_id}/silence", token=token)
-        check("告警可静默（silence）", status == 200, str(status))
 
     # ---------------------------------------------------------- 模型资源
     section("模型资源")
@@ -480,6 +473,31 @@ def main() -> int:
     status, costs = api("GET", "/observability/cost-records?page=1&page_size=50", token=token)
     cost_items = costs.get("data", {}).get("items", [])
     check("用量入库后生成成本记录", bool(cost_items), str(costs)[:120])
+
+    # 告警确认与静默：先落一条必然触发的规则（用量 > 0），再求值产生 open 告警。
+    # 放在用量回传之后，保证规则在统计窗口内一定有数据，重跑也不会因为历史告警已处理而失真。
+    status, _ = api(
+        "POST",
+        "/system/alert-rules",
+        {"name": f"校验告警规则-{uid('r')}", "metric": "usage", "comparator": "gt",
+         "threshold": 0, "duration_seconds": 60, "severity": "warning"},
+        token=token,
+    )
+    api("POST", f"{INTERNAL}/internal/alert-evaluation", internal=True)
+    status, alerts = api("GET", "/overview/alerts?page=1&page_size=50", token=token)
+    actionable = [
+        a for a in alerts.get("data", {}).get("items", [])
+        if a.get("status") in ("open", "silenced")
+    ]
+    if actionable:
+        alert_id = actionable[0]["id"]
+        status, _ = api("POST", f"/overview/alerts/{alert_id}/ack", {"comment": "数据流走查确认"}, token=token)
+        check("告警可确认（ack）", status == 200, str(status))
+        status, _ = api("POST", f"/overview/alerts/{alert_id}/silence", {"minutes": 30}, token=token)
+        check("告警可静默（silence）", status == 200, str(status))
+    else:
+        check("告警可确认（ack）", False, "没有处于 open/silenced 的告警可验证")
+        check("告警可静默（silence）", False, "没有处于 open/silenced 的告警可验证")
 
     status, invoices = api("GET", "/org/invoices?page=1&page_size=50", token=token)
     check("发票列表可读", status == 200)

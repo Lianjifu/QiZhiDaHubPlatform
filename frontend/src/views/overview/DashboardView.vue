@@ -15,11 +15,23 @@ import { SEVERITY_DICT } from '@/utils/dict'
 import { formatCount, formatDuration, formatMoney, formatPercent } from '@/utils/format'
 import type { AlertItem, DashboardSummary, TrendPoint, TrendResponse } from '@/resources/overview'
 
+/** 图表语义色，与设计令牌 --chart-* 一致（canvas 渲染无法直接用 CSS 变量）。 */
+const CHART = {
+  brand: '#4f46e5',
+  info: '#0ea5e9',
+  success: '#10b981',
+  warning: '#f59e0b',
+  danger: '#ef4444',
+  neutral: '#94a3b8',
+  grid: '#e2e8f0',
+  text: '#64748b',
+} as const
+
 /** 告警级别对应的图表配色，与 el-tag 保持一致。 */
 const SEVERITY_COLORS: Record<string, string> = {
-  info: '#909399',
-  warning: '#E6A23C',
-  critical: '#F56C6C',
+  info: CHART.neutral,
+  warning: CHART.warning,
+  critical: CHART.danger,
 }
 
 const loading = ref(false)
@@ -119,18 +131,36 @@ const tokenMap = computed<Map<string, number>>(
 
 const trendOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'axis' },
-  legend: { data: ['调用量', 'Token 消耗'], bottom: 0 },
+  legend: { data: ['调用量', 'Token 消耗'], bottom: 0, textStyle: { color: CHART.text } },
   grid: { left: 56, right: 60, top: 40, bottom: 56 },
-  xAxis: { type: 'category', data: trendDates.value, axisLabel: { hideOverlap: true } },
+  xAxis: {
+    type: 'category',
+    data: trendDates.value,
+    axisLabel: { hideOverlap: true, color: CHART.text },
+    axisLine: { lineStyle: { color: CHART.grid } },
+  },
   yAxis: [
-    { type: 'value', name: '调用量', minInterval: 1 },
-    { type: 'value', name: 'Token' },
+    {
+      type: 'value',
+      name: '调用量',
+      minInterval: 1,
+      nameTextStyle: { color: CHART.text },
+      axisLabel: { color: CHART.text },
+      splitLine: { lineStyle: { color: CHART.grid } },
+    },
+    {
+      type: 'value',
+      name: 'Token',
+      nameTextStyle: { color: CHART.text },
+      axisLabel: { color: CHART.text },
+      splitLine: { show: false },
+    },
   ],
   series: [
     {
       name: '调用量',
       type: 'bar',
-      itemStyle: { color: '#409EFF', borderRadius: [4, 4, 0, 0] },
+      itemStyle: { color: CHART.brand, borderRadius: [4, 4, 0, 0] },
       data: trendDates.value.map((date) => callMap.value.get(date) ?? 0),
     },
     {
@@ -138,8 +168,9 @@ const trendOption = computed<EChartsOption>(() => ({
       type: 'line',
       yAxisIndex: 1,
       smooth: true,
-      itemStyle: { color: '#67C23A' },
-      areaStyle: { opacity: 0.08 },
+      itemStyle: { color: CHART.info },
+      lineStyle: { color: CHART.info },
+      areaStyle: { color: CHART.info, opacity: 0.08 },
       data: trendDates.value.map((date) => tokenMap.value.get(date) ?? 0),
     },
   ],
@@ -152,15 +183,27 @@ const avgTokensOption = computed<EChartsOption>(() => ({
     valueFormatter: (value) => (value === null || value === undefined ? '-' : String(value)),
   },
   grid: { left: 56, right: 24, top: 32, bottom: 40 },
-  xAxis: { type: 'category', data: trendDates.value, axisLabel: { hideOverlap: true } },
-  yAxis: { type: 'value', name: 'Token/次' },
+  xAxis: {
+    type: 'category',
+    data: trendDates.value,
+    axisLabel: { hideOverlap: true, color: CHART.text },
+    axisLine: { lineStyle: { color: CHART.grid } },
+  },
+  yAxis: {
+    type: 'value',
+    name: 'Token/次',
+    nameTextStyle: { color: CHART.text },
+    axisLabel: { color: CHART.text },
+    splitLine: { lineStyle: { color: CHART.grid } },
+  },
   series: [
     {
       name: '单次调用平均 Token',
       type: 'line',
       smooth: true,
-      itemStyle: { color: '#E6A23C' },
-      areaStyle: { opacity: 0.1 },
+      itemStyle: { color: CHART.warning },
+      lineStyle: { color: CHART.warning },
+      areaStyle: { color: CHART.warning, opacity: 0.1 },
       data: trendDates.value.map((date) => {
         const calls = callMap.value.get(date) ?? 0
         if (calls <= 0) return null
@@ -173,7 +216,7 @@ const avgTokensOption = computed<EChartsOption>(() => ({
 /** 配额使用率仪表盘。 */
 const quotaOption = computed<EChartsOption>(() => {
   const percent = Math.round((summary.value?.quota_usage_ratio ?? 0) * 100)
-  const color = percent >= 90 ? '#F56C6C' : percent >= 75 ? '#E6A23C' : '#409EFF'
+  const color = percent >= 90 ? CHART.danger : percent >= 75 ? CHART.warning : CHART.brand
   return {
     series: [
       {
@@ -212,7 +255,7 @@ const severityOption = computed<EChartsOption>(() => {
   const data = [...counts.entries()].map(([severity, value]) => ({
     name: SEVERITY_DICT[severity]?.label ?? severity,
     value,
-    itemStyle: { color: SEVERITY_COLORS[severity] ?? '#909399' },
+    itemStyle: { color: SEVERITY_COLORS[severity] ?? CHART.neutral },
   }))
   return {
     tooltip: { trigger: 'item', formatter: '{b}：{c} 条（{d}%）' },
