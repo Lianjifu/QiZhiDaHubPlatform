@@ -18,9 +18,9 @@ describe('登录页', () => {
     // 左侧品牌面板：标题与三条能力点
     expect(wrapper.find('.login-visual').exists()).toBe(true)
     expect(wrapper.text()).toContain('AI 网关控制面')
-    expect(wrapper.text()).toContain('统一路由与降级')
-    expect(wrapper.text()).toContain('配额与成本可见')
-    expect(wrapper.text()).toContain('变更与审计闭环')
+    expect(wrapper.text()).toContain('模型接入与统一路由')
+    expect(wrapper.text()).toContain('流量配额与成本出账')
+    expect(wrapper.text()).toContain('安全合规与变更审计')
 
     // 右侧登录表单
     expect(wrapper.find('.login-card').exists()).toBe(true)

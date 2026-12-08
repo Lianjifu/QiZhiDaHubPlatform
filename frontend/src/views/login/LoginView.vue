@@ -17,26 +17,26 @@ const auth = useAuthStore()
 const form = reactive({ username: 'admin', password: '' })
 const loading = ref(false)
 
-/** 左侧面板的能力点，配合图标展示产品边界。 */
+/** 左侧面板的能力点：对应平台已落地的功能域。 */
 const highlights = [
   {
     icon: 'Connection',
-    title: '统一路由与降级',
-    text: '多厂商模型的路由、重试、熔断与灰度发布在一处管控',
+    title: '模型接入与统一路由',
+    text: '厂商、凭证、模型目录与虚拟模型统一纳管，路由规则、重试降级与灰度发布一处配置',
   },
   {
     icon: 'Odometer',
-    title: '配额与成本可见',
-    text: '算力额度、用量计费到出账，全链路账目可核对',
+    title: '流量配额与成本出账',
+    text: '限流规则、算力额度与缓存策略管住用量，用量记录、成本记录到发票出账逐笔可核',
   },
   {
     icon: 'Lock',
-    title: '变更与审计闭环',
-    text: '路由、凭证与密钥的改动留痕，改动须走审批',
+    title: '安全合规与变更审计',
+    text: '护栏规则、内容审核与数据合规策略拦截风险，路由、凭证与密钥的改动走审批并留痕',
   },
 ]
 
-const tags = ['统一治理', '成本可控', '全程审计']
+const tags = ['统一路由', '配额成本', '合规审计']
 
 async function submit(): Promise<void> {
   if (!form.username || !form.password) {
@@ -72,7 +72,7 @@ async function submit(): Promise<void> {
 
         <h1 class="visual-title">AI 网关控制面</h1>
         <p class="visual-subtitle">
-          统一路由、灰度发布与配额治理，让每一次模型调用可控、可核算、可追溯。
+          把模型接入、路由策略、流量配额与成本出账收进同一个控制面，让每一次调用可控、可核算、可追溯。
         </p>
 
         <ul class="visual-highlights">
@@ -139,7 +139,7 @@ async function submit(): Promise<void> {
 .login-page {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(420px, 480px);
+  grid-template-columns: minmax(0, 1fr) minmax(500px, 560px);
   background: var(--bg);
 }
 
@@ -190,7 +190,7 @@ async function submit(): Promise<void> {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-7);
+  margin-bottom: var(--space-6);
 }
 .visual-logo {
   width: 38px;
@@ -222,14 +222,14 @@ async function submit(): Promise<void> {
 }
 .visual-title {
   margin: 0;
-  font-size: 34px;
+  font-size: 32px;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 .visual-subtitle {
-  margin: var(--space-4) 0 0;
+  margin: var(--space-3) 0 0;
   font-size: 14px;
   line-height: 1.7;
   color: var(--text-secondary);
@@ -237,11 +237,11 @@ async function submit(): Promise<void> {
 }
 .visual-highlights {
   list-style: none;
-  margin: var(--space-7) 0 0;
+  margin: var(--space-6) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 .visual-highlights li {
   display: flex;
@@ -278,7 +278,7 @@ async function submit(): Promise<void> {
 .visual-tags {
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-7);
+  margin-top: var(--space-6);
 }
 .visual-tags span {
   padding: 3px 10px;
@@ -299,8 +299,8 @@ async function submit(): Promise<void> {
 }
 .login-card {
   width: 100%;
-  max-width: 400px;
-  padding: var(--space-7);
+  max-width: 460px;
+  padding: var(--space-7) var(--space-8);
   background: color-mix(in srgb, var(--surface-1) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: var(--radius-xl);
@@ -315,34 +315,41 @@ async function submit(): Promise<void> {
   margin-bottom: var(--space-6);
 }
 .login-logo {
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--brand) 0%, var(--purple) 100%);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 650;
   box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 28%, transparent);
 }
 .login-brand h1 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   color: var(--text);
 }
 .login-brand p {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 .login-submit {
   width: 100%;
-  height: 40px;
-  font-size: 14px;
+  height: 46px;
+  font-size: 15px;
   font-weight: 600;
+}
+/* 输入框与表单块放大，卡片体量更饱满 */
+.login-card :deep(.el-input__wrapper) {
+  height: 46px;
+}
+.login-card :deep(.el-form-item) {
+  margin-bottom: var(--space-5);
 }
 .login-tip {
   margin: var(--space-5) 0 0;
