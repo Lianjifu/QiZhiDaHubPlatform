@@ -73,6 +73,8 @@ export interface ColumnDef {
   dict?: Record<string, { label: string; color: string }>
   formatter?: (row: Record<string, unknown>) => string
   showOverflowTooltip?: boolean
+  /** 是否允许按该列排序，默认允许 */
+  sortable?: boolean
 }
 
 /** 操作执行上下文。 */

@@ -30,6 +30,8 @@ const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(20)
 const keyword = ref('')
+/** 排序，格式 `字段:asc|desc`，与后端 `PageParams.sort` 对齐 */
+const sort = ref<string | undefined>(undefined)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -39,6 +41,7 @@ async function load(): Promise<void> {
       page: page.value,
       page_size: pageSize.value,
       keyword: keyword.value || undefined,
+      sort: sort.value,
     })
     rows.value = data.items ?? []
     total.value = data.total ?? 0
@@ -61,6 +64,16 @@ function search(): void {
   page.value = 1
   void load()
 }
+
+/** 表头排序交给后端，前端不自行排序。 */
+function handleSortChange(payload: { prop: string | null; order: string | null }): void {
+  // Element Plus 的方向是 ascending / descending，后端只认 asc / desc
+  const direction =
+    payload.order === 'ascending' ? 'asc' : payload.order === 'descending' ? 'desc' : null
+  sort.value = payload.prop && direction ? `${payload.prop}:${direction}` : undefined
+  page.value = 1
+  void load()
+}
 </script>
 
 <template>
@@ -76,7 +89,14 @@ function search(): void {
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border stripe row-key="id">
+    <el-table
+      v-loading="loading"
+      :data="rows"
+      border
+      stripe
+      row-key="id"
+      @sort-change="handleSortChange"
+    >
       <el-table-column
         v-for="column in columns"
         :key="column.prop"
@@ -85,6 +105,7 @@ function search(): void {
         :width="column.width"
         :min-width="column.minWidth"
         :show-overflow-tooltip="column.showOverflowTooltip !== false"
+        :sortable="column.sortable === false ? false : 'custom'"
       >
         <template #default="{ row }">
           <el-tag

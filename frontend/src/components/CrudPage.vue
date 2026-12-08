@@ -28,6 +28,8 @@ const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(20)
 const keyword = ref('')
+/** 排序，格式 `字段:asc|desc`，与后端 `PageParams.sort` 对齐 */
+const sort = ref<string | undefined>(undefined)
 
 /** 主表单弹窗（新建 / 编辑） */
 const formVisible = ref(false)
@@ -51,7 +53,7 @@ async function load(): Promise<void> {
       page: page.value,
       page_size: pageSize.value,
       keyword: keyword.value || undefined,
-      sort: props.def.defaultSort ? `${props.def.defaultSort}:desc` : undefined,
+      sort: sort.value ?? (props.def.defaultSort ? `${props.def.defaultSort}:desc` : undefined),
     })
     rows.value = data.items ?? []
     total.value = data.total ?? 0
@@ -63,6 +65,16 @@ async function load(): Promise<void> {
 onMounted(load)
 
 function search(): void {
+  page.value = 1
+  void load()
+}
+
+/** 表头排序交给后端，前端不自行排序。 */
+function handleSortChange(payload: { prop: string | null; order: string | null }): void {
+  // Element Plus 的方向是 ascending / descending，后端只认 asc / desc
+  const direction =
+    payload.order === 'ascending' ? 'asc' : payload.order === 'descending' ? 'desc' : null
+  sort.value = payload.prop && direction ? `${payload.prop}:${direction}` : undefined
   page.value = 1
   void load()
 }
@@ -207,7 +219,14 @@ defineExpose({ reload: load })
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border stripe row-key="id">
+    <el-table
+      v-loading="loading"
+      :data="rows"
+      border
+      stripe
+      row-key="id"
+      @sort-change="handleSortChange"
+    >
       <el-table-column
         v-for="column in def.columns"
         :key="column.prop"
@@ -216,6 +235,7 @@ defineExpose({ reload: load })
         :width="column.width"
         :min-width="column.minWidth"
         :show-overflow-tooltip="column.showOverflowTooltip !== false"
+        :sortable="column.sortable === false ? false : 'custom'"
       >
         <template #default="{ row }">
           <el-tag
