@@ -48,6 +48,14 @@ const canWrite = computed(
 
 const visibleDialogDefs = computed(() => props.def.dialogs ?? [])
 
+/** 操作列宽度按按钮个数算，避免「重置密码」这类长文案被固定列截断。 */
+const actionColumnWidth = computed(() => {
+  const custom = props.def.rowActions?.length ?? 0
+  const editable = props.def.editable !== false ? 64 : 0
+  const deletable = props.def.deletable !== false ? 64 : 0
+  return 100 + editable + deletable + custom * 76
+})
+
 /** 首屏加载时用骨架屏代替表格，避免转圈 */
 const showSkeleton = computed(() => loading.value && rows.value.length === 0)
 
@@ -278,7 +286,7 @@ defineExpose({ reload: load })
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="220" fixed="right">
+      <el-table-column label="操作" :width="actionColumnWidth" fixed="right">
         <template #default="{ row }">
           <RowActions
             :row="row"
