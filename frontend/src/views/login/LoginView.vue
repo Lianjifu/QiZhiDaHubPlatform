@@ -148,9 +148,15 @@ async function submit(): Promise<void> {
   position: relative;
   display: flex;
   align-items: center;
-  padding: var(--space-8) var(--space-8);
+  padding: var(--space-8);
   background-color: var(--bg-elevated);
-  /* 网格线 + 两处靛紫柔光 */
+}
+/* 网格线 + 两处靛紫柔光。单独放伪元素，图案才能向右淡出而不影响文案 */
+.login-visual::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-image:
     radial-gradient(
       720px 480px at 12% 6%,
@@ -177,18 +183,21 @@ async function submit(): Promise<void> {
     100% 100%,
     32px 32px,
     32px 32px;
-  /* 图案向右淡出，让分栏过渡更自然 */
   mask-image: linear-gradient(to right, #000 0 66%, transparent 98%);
   -webkit-mask-image: linear-gradient(to right, #000 0 66%, transparent 98%);
 }
 .login-visual-inner {
   position: relative;
+  z-index: 1;
   max-width: 520px;
   width: 100%;
+  margin-left: auto;
+  text-align: right;
 }
 .visual-brand {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
@@ -208,6 +217,7 @@ async function submit(): Promise<void> {
 .visual-brand-text {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   line-height: 1.3;
 }
 .visual-brand-text strong {
@@ -223,17 +233,19 @@ async function submit(): Promise<void> {
 .visual-title {
   margin: 0;
   font-size: 32px;
+  text-align: right;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 .visual-subtitle {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0 0 auto;
   font-size: 14px;
   line-height: 1.7;
   color: var(--text-secondary);
   max-width: 42ch;
+  text-align: right;
 }
 .visual-highlights {
   list-style: none;
@@ -246,6 +258,9 @@ async function submit(): Promise<void> {
 .visual-highlights li {
   display: flex;
   align-items: flex-start;
+  /* 右对齐版式：图标贴着分隔线，文案在图标左侧 */
+  flex-direction: row-reverse;
+  justify-content: flex-start;
   gap: var(--space-3);
 }
 .visual-highlight-icon {
@@ -264,7 +279,9 @@ async function submit(): Promise<void> {
 .visual-highlight-text {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   line-height: 1.5;
+  text-align: right;
 }
 .visual-highlight-text strong {
   font-size: 13.5px;
@@ -277,6 +294,7 @@ async function submit(): Promise<void> {
 }
 .visual-tags {
   display: flex;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-6);
 }
@@ -293,9 +311,11 @@ async function submit(): Promise<void> {
 .login-panel {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: var(--space-7);
+  justify-content: flex-start;
+  padding: var(--space-7) var(--space-8);
   background: var(--bg);
+  /* 与左栏之间的竖线分隔 */
+  border-left: 1px solid var(--border);
 }
 .login-card {
   width: 100%;
