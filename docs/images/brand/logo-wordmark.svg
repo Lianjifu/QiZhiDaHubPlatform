@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="企智搭 · 管理中枢">
+  <g transform="translate(6, 12)">
+    <rect x="0" y="22" width="44" height="44" rx="13" fill="#6828d8" />
+    <rect x="20.5" y="-1.5" width="51" height="51" rx="15.5" fill="#ffffff" />
+    <rect x="24" y="2" width="44" height="44" rx="13" fill="#f87818" />
+  </g>
+  <text x="96" y="46" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-weight="700" font-size="34" fill="#6828d8">企智搭</text>
+  <text x="97" y="72" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-weight="600" font-size="18" fill="#5b6478">管理中枢</text>
+  <text x="196" y="72" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-weight="600" font-size="12" fill="#f87818" letter-spacing="5">QIZHIDA</text>
+</svg>
