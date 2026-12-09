@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.internal import router as internal_router
 from app.api.public import public_router
@@ -22,6 +23,25 @@ from app.middleware.audit import AuditTrailMiddleware
 from app.middleware.request_id import RequestIDMiddleware
 
 logger = get_logger("app")
+
+# 路由级 HTTP 异常映射到业务错误码，保持与 AppError 的编码风格一致
+_HTTP_ERROR_CODES = {
+    400: 10002,
+    401: 49001,
+    403: 49002,
+    404: 10400,
+    405: 10405,
+    409: 10409,
+    429: 10429,
+    503: 10503,
+}
+
+# 框架默认文案是英文，其余接口统一用中文，这里补齐对照
+_HTTP_ERROR_MESSAGES = {
+    "Not Found": "资源不存在",
+    "Method Not Allowed": "请求方法不被允许",
+    "Bad Request": "请求参数错误",
+}
 
 
 @asynccontextmanager
@@ -86,6 +106,22 @@ async def handle_integrity_error(request: Request, exc: IntegrityError) -> JSONR
     """唯一约束冲突归一为 409，避免把数据库异常暴露成 500。"""
     logger.warning("integrity error", extra={"path": request.url.path, "error": str(exc.orig)})
     return JSONResponse(status_code=409, content=_envelope(10409, "数据已存在，请检查唯一性字段"))
+
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """路由级 HTTP 异常（404 / 405 等）同样走统一响应体。
+
+    默认的 `{"detail": ...}` 与其余接口的 `{code, message, data, request_id}`
+    结构不一致，前端按统一结构解析时会拿不到文案。
+    """
+    detail = str(exc.detail)
+    message = _HTTP_ERROR_MESSAGES.get(detail, detail)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_envelope(_HTTP_ERROR_CODES.get(exc.status_code, 10000), message),
+        headers=getattr(exc, "headers", None),
+    )
 
 
 @app.exception_handler(Exception)

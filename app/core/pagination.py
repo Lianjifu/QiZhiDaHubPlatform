@@ -1,6 +1,8 @@
 from fastapi import Query
 from pydantic import BaseModel
 
+from app.core.exceptions import ValidationError
+
 
 class PageParams(BaseModel):
     page: int = 1
@@ -29,4 +31,7 @@ def parse_sort(sort: str | None, default: str = "created_at") -> tuple[str, bool
     field, _, direction = sort.partition(":")
     if not field:
         return default, True
-    return field, direction.lower() != "asc"
+    direction = direction.lower()
+    if direction not in ("", "asc", "desc"):
+        raise ValidationError("排序格式应为 字段:asc|desc")
+    return field, direction != "asc"

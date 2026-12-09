@@ -68,8 +68,10 @@ async function load(): Promise<void> {
       keyword: keyword.value || undefined,
       sort: sort.value ?? (props.def.defaultSort ? `${props.def.defaultSort}:desc` : undefined),
     })
-    rows.value = data.items ?? []
-    total.value = data.total ?? 0
+    rows.value = data?.items ?? []
+    total.value = data?.total ?? 0
+  } catch {
+    // 错误已由请求层提示；保留既有数据，页面继续可用
   } finally {
     loading.value = false
   }

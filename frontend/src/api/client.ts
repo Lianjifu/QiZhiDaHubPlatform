@@ -159,6 +159,14 @@ export async function httpDelete<T>(url: string): Promise<T> {
 }
 
 /** 分页列表请求。 */
-export function httpPage<T>(url: string, params?: PageParams): Promise<PageData<T>> {
-  return httpGet<PageData<T>>(url, params as Record<string, unknown>)
+export async function httpPage<T>(url: string, params?: PageParams): Promise<PageData<T>> {
+  // 后端异常时 data 可能为 null，这里补齐默认值，
+  // 免得调用方直接取 data.items 抛 TypeError。
+  const data = await httpGet<PageData<T> | null>(url, params as Record<string, unknown>)
+  return {
+    items: data?.items ?? [],
+    total: data?.total ?? 0,
+    page: data?.page ?? 1,
+    page_size: data?.page_size ?? 20,
+  }
 }

@@ -70,6 +70,11 @@ class AuthService:
         member = await self.session.get(Member, member_id)
         if member is None or member.status != "active":
             raise UnauthorizedError("账号不可用")
+        # 登出与改密都会递增令牌版本，刷新令牌必须一并失效，
+        # 否则旧的刷新令牌能在登出后换出新的访问令牌。
+        token_version = payload.get("tv")
+        if token_version is not None and int(token_version) != member.token_version:
+            raise UnauthorizedError("凭证已失效，请重新登录")
         return await self.issue_tokens(member)
 
     async def load_roles(self, member_id: str) -> list[Role]:

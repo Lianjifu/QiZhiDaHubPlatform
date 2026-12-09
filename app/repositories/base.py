@@ -3,6 +3,7 @@ from typing import Any, TypeVar
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import ValidationError
 from app.core.pagination import PageParams, parse_sort
 from app.db.base import Base
 
@@ -62,6 +63,17 @@ class BaseRepository[ModelT: Base]:
         clauses = [self.model.__table__.c[f].ilike(f"%{keyword}%") for f in self.search_fields]
         return stmt.where(or_(*clauses))
 
+    def _sort_column(self, field: str):
+        """解析排序字段。
+
+        只认模型上真实存在的列：字段名来自用户输入，直接 `getattr` 会取到
+        `registry`、`__table__` 这类非列属性，排序时抛未捕获异常变成 500。
+        """
+        column = self.model.__table__.c.get(field)
+        if column is None:
+            raise ValidationError(f"不支持的排序字段：{field}")
+        return column
+
     # ------------------------------------------------------------ 读
     async def list(self, params: PageParams) -> tuple[list[ModelT], int]:
         stmt = select(self.model)
@@ -69,9 +81,8 @@ class BaseRepository[ModelT: Base]:
         stmt = self._apply_keyword(stmt, params.keyword)
 
         field, descending = parse_sort(params.sort, self.default_order)
-        order_column = getattr(self.model, field, None)
-        if order_column is not None:
-            stmt = stmt.order_by(order_column.desc() if descending else order_column.asc())
+        order_column = self._sort_column(field)
+        stmt = stmt.order_by(order_column.desc() if descending else order_column.asc())
 
         count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
         total = (await self.session.execute(count_stmt)).scalar_one()

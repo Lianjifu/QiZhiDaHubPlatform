@@ -11,7 +11,7 @@ class RateLimitRuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     scope: str = Field(min_length=1, max_length=32)
     limit_value: int = Field(ge=0)
-    window_seconds: int = 60
+    window_seconds: int = Field(default=60, ge=1, le=86400)
     dimension: dict | None = None
     route_id: str | None = None
     priority: int = 0
@@ -22,7 +22,7 @@ class RateLimitRuleUpdate(BaseModel):
     name: str | None = None
     scope: str | None = None
     limit_value: int | None = Field(default=None, ge=0)
-    window_seconds: int | None = None
+    window_seconds: int | None = Field(default=None, ge=1, le=86400)
     dimension: dict | None = None
     route_id: str | None = None
     priority: int | None = None
