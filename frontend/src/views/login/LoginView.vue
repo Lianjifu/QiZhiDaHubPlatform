@@ -248,14 +248,14 @@ async function submit(): Promise<void> {
 /* ---------------------------------------------------------- 页面骨架 */
 .login-page {
   --login-frame: 1600px;
-  --login-hero: 640px;
+  --login-hero: 620px;
   min-height: 100vh;
   display: flex;
   justify-content: center;
   background: var(--bg-elevated);
 }
 
-/* 网格线 + 两处靛紫柔光，铺满整个视口（fixed），不受页面限宽影响 */
+/* 网格线 + 两处靛紫柔光，铺满整个视口（fixed），左右统一一套背景 */
 .login-page::before {
   content: '';
   position: fixed;
@@ -273,6 +273,11 @@ async function submit(): Promise<void> {
       color-mix(in srgb, var(--purple) 12%, transparent),
       transparent 72%
     ),
+    radial-gradient(
+      720px 560px at calc(50% + var(--login-frame) / 2 - 220px) 18%,
+      color-mix(in srgb, var(--brand) 10%, transparent),
+      transparent 72%
+    ),
     linear-gradient(
       to right,
       color-mix(in srgb, var(--text) 9%, transparent) 1px,
@@ -286,10 +291,9 @@ async function submit(): Promise<void> {
   background-size:
     100% 100%,
     100% 100%,
+    100% 100%,
     32px 32px,
     32px 32px;
-  mask-image: linear-gradient(to right, #000 0 58%, transparent 94%);
-  -webkit-mask-image: linear-gradient(to right, #000 0 58%, transparent 94%);
 }
 
 /* 内容限宽居中，超宽屏两侧留出背景区 */
@@ -299,7 +303,7 @@ async function submit(): Promise<void> {
   width: 100%;
   max-width: var(--login-frame);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(500px, 560px);
+  grid-template-columns: minmax(0, 1fr) minmax(560px, 640px);
 }
 
 /* ---------------------------------------------------------- 左侧视觉面板 */
@@ -307,8 +311,8 @@ async function submit(): Promise<void> {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: var(--space-8) var(--space-8) var(--space-8) 0;
+  justify-content: flex-start;
+  padding: var(--space-8);
 }
 /* 配了登录背景图时，用底色压一层再叠图，保证文字可读 */
 .login-visual.has-bg {
@@ -326,12 +330,12 @@ async function submit(): Promise<void> {
   z-index: 1;
   max-width: var(--login-hero);
   width: 100%;
-  text-align: right;
+  text-align: left;
 }
 .visual-brand {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
@@ -357,7 +361,7 @@ async function submit(): Promise<void> {
 .visual-brand-text {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   line-height: 1.3;
 }
 .visual-brand-text strong {
@@ -373,19 +377,19 @@ async function submit(): Promise<void> {
 .visual-title {
   margin: 0;
   font-size: clamp(30px, 2.4vw, 46px);
-  text-align: right;
+  text-align: left;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 .visual-subtitle {
-  margin: var(--space-3) 0 0 auto;
+  margin: var(--space-3) 0 0;
   font-size: clamp(13px, 0.95vw, 15px);
   line-height: 1.7;
   color: var(--text-secondary);
   max-width: 42ch;
-  text-align: right;
+  text-align: left;
 }
 .visual-highlights {
   list-style: none;
@@ -398,8 +402,8 @@ async function submit(): Promise<void> {
 .visual-highlights li {
   display: flex;
   align-items: flex-start;
-  /* 右对齐版式：图标贴着分隔线，文案在图标左侧 */
-  flex-direction: row-reverse;
+  /* 左对齐版式：图标在左，文案在右 */
+  flex-direction: row;
   justify-content: flex-start;
   gap: var(--space-3);
 }
@@ -419,9 +423,9 @@ async function submit(): Promise<void> {
 .visual-highlight-text {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   line-height: 1.5;
-  text-align: right;
+  text-align: left;
 }
 .visual-highlight-text strong {
   font-size: 13.5px;
@@ -434,7 +438,7 @@ async function submit(): Promise<void> {
 }
 .visual-tags {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--space-2);
   margin-top: var(--space-6);
 }
@@ -452,8 +456,9 @@ async function submit(): Promise<void> {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--space-8) 48px var(--space-6);
-  background: var(--bg);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  /* 不铺底色，让网格背景贯穿左右 */
+  background: transparent;
   /* 与左栏之间的竖线分隔 */
   border-left: 1px solid var(--border);
 }
@@ -465,9 +470,10 @@ async function submit(): Promise<void> {
 }
 .login-card {
   width: 100%;
-  max-width: 460px;
-  padding: var(--space-7) var(--space-8);
-  background: color-mix(in srgb, var(--surface-1) 92%, transparent);
+  max-width: 520px;
+  padding: var(--space-8);
+  /* 卡片要盖住身后的网格线，保证表单可读 */
+  background: color-mix(in srgb, var(--surface-1) 96%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: var(--radius-xl);
   box-shadow: var(--card-shadow);
@@ -477,19 +483,19 @@ async function submit(): Promise<void> {
 .login-brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  gap: var(--space-4);
+  margin-bottom: var(--space-7);
 }
 .login-logo {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--brand) 0%, var(--purple) 100%);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 650;
   overflow: hidden;
   box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 28%, transparent);
@@ -501,32 +507,39 @@ async function submit(): Promise<void> {
 }
 .login-brand h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 650;
   color: var(--text);
 }
 .login-brand p {
-  margin: 4px 0 0;
-  font-size: 12.5px;
+  margin: 5px 0 0;
+  font-size: 13px;
   color: var(--text-muted);
 }
 .login-submit {
   width: 100%;
-  height: 46px;
-  font-size: 15px;
+  height: 52px;
+  font-size: 16px;
   font-weight: 600;
 }
 /* 输入框与表单块放大，卡片体量更饱满 */
 .login-card :deep(.el-input__wrapper) {
-  height: 46px;
+  height: 52px;
+}
+.login-card :deep(.el-input__inner) {
+  font-size: 15px;
+}
+.login-card :deep(.el-form-item__label) {
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .login-card :deep(.el-form-item) {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 .login-tip {
-  margin: var(--space-5) 0 0;
+  margin: var(--space-6) 0 0;
   text-align: center;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 
