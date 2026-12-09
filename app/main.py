@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.api.internal import router as internal_router
+from app.api.public import public_router
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import AppError
@@ -94,6 +95,7 @@ async def handle_unexpected_error(request: Request, exc: Exception) -> JSONRespo
 
 
 app.include_router(api_router, prefix=settings.api_prefix)
+app.include_router(public_router, prefix=settings.api_prefix)
 app.include_router(internal_router)
 
 

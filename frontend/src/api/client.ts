@@ -8,6 +8,13 @@ import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig } from '
 import { ElMessage } from 'element-plus'
 import { ERROR_CODES, type ApiResponse, type PageData, type PageParams } from '@/types/common'
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** 静默请求：失败时不弹错误提示（公开接口、品牌回落这类） */
+    silent?: boolean
+  }
+}
+
 const BASE_URL = import.meta.env.VITE_API_BASE || '/api/v1'
 
 export const TOKEN_KEY = 'dahub_access_token'
@@ -98,13 +105,13 @@ instance.interceptors.response.use(
       return unwrap(response.data as ApiResponse<unknown>) as never
     } catch (error) {
       // HTTP 200 但业务码非 0：同样要把后端文案提示出来
-      if (error instanceof ApiError) ElMessage.error(error.message)
+      if (error instanceof ApiError && !response.config?.silent) ElMessage.error(error.message)
       throw error
     }
   },
   (error: AxiosError) => {
     const apiError = normalizeError(error)
-    ElMessage.error(apiError.message)
+    if (!error.config?.silent) ElMessage.error(apiError.message)
     throw apiError
   },
 )
@@ -112,6 +119,11 @@ instance.interceptors.response.use(
 /** GET 请求，返回解包后的 data。 */
 export async function httpGet<T>(url: string, params?: Record<string, unknown>): Promise<T> {
   return instance.get(url, { params }) as Promise<T>
+}
+
+/** 静默 GET：失败不弹提示，用于公开接口这类「拿不到就用默认值」的请求。 */
+export async function httpGetQuiet<T>(url: string): Promise<T> {
+  return instance.get(url, { silent: true }) as Promise<T>
 }
 
 /** POST 请求，返回解包后的 data。 */

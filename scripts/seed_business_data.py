@@ -653,8 +653,8 @@ async def seed_routing(session, org_id, catalog: dict[str, object]) -> dict[str,
     for preset in gray_presets:
         route = routes[preset["route"]]
         model = catalog["models"][preset["target_model"]]
-        exists = await find_one(session, GrayRelease, name=preset["name"])
-        if exists is None:
+        gray = await find_one(session, GrayRelease, name=preset["name"])
+        if gray is None:
             gray = GrayRelease(
                 organization_id=org_id,
                 name=preset["name"],
@@ -669,7 +669,7 @@ async def seed_routing(session, org_id, catalog: dict[str, object]) -> dict[str,
             )
             session.add(gray)
             await session.flush()
-            grays.append(gray)
+        grays.append(gray)
 
     return {"fallbacks": fallbacks, "routes": routes, "grays": grays}
 
@@ -710,12 +710,12 @@ async def seed_traffic(session, org_id, catalog, routing) -> dict[str, object]:
     ]
     limits: dict[str, RateLimitRule] = {}
     for preset in limit_presets:
-        exists = await find_one(session, RateLimitRule, name=preset["name"])
-        if exists is None:
+        rule = await find_one(session, RateLimitRule, name=preset["name"])
+        if rule is None:
             rule = RateLimitRule(**preset, organization_id=org_id, status="active")
             session.add(rule)
             await session.flush()
-            limits[preset["name"]] = rule
+        limits[preset["name"]] = rule
 
     quota_presets = [
         {
@@ -747,18 +747,18 @@ async def seed_traffic(session, org_id, catalog, routing) -> dict[str, object]:
     ]
     quotas: list[Quota] = []
     for preset in quota_presets:
-        exists = await find_one(
+        quota = await find_one(
             session,
             Quota,
             target_type=preset["target_type"],
             target_id=preset["target_id"],
             quota_type=preset["quota_type"],
         )
-        if exists is None:
+        if quota is None:
             quota = Quota(**preset, organization_id=org_id, used_value=0.0, status="active")
             session.add(quota)
             await session.flush()
-            quotas.append(quota)
+        quotas.append(quota)
 
     cache_presets = [
         {
@@ -781,12 +781,12 @@ async def seed_traffic(session, org_id, catalog, routing) -> dict[str, object]:
     ]
     caches: list[CachePolicy] = []
     for preset in cache_presets:
-        exists = await find_one(session, CachePolicy, name=preset["name"])
-        if exists is None:
+        policy = await find_one(session, CachePolicy, name=preset["name"])
+        if policy is None:
             policy = CachePolicy(**preset, organization_id=org_id, status="active")
             session.add(policy)
             await session.flush()
-            caches.append(policy)
+        caches.append(policy)
 
     instance_presets = [
         {
@@ -806,8 +806,8 @@ async def seed_traffic(session, org_id, catalog, routing) -> dict[str, object]:
     ]
     instances: list[GatewayInstance] = []
     for preset in instance_presets:
-        exists = await find_one(session, GatewayInstance, instance_id=preset["instance_id"])
-        if exists is None:
+        instance = await find_one(session, GatewayInstance, instance_id=preset["instance_id"])
+        if instance is None:
             instance = GatewayInstance(
                 **preset,
                 organization_id=org_id,
@@ -817,7 +817,7 @@ async def seed_traffic(session, org_id, catalog, routing) -> dict[str, object]:
             )
             session.add(instance)
             await session.flush()
-            instances.append(instance)
+        instances.append(instance)
 
     return {
         "limits": limits,
@@ -910,8 +910,8 @@ async def seed_security(session, org_id, members) -> dict[str, object]:
     ]
     reviews: list[ContentReview] = []
     for index, preset in enumerate(review_presets):
-        exists = await find_one(session, ContentReview, request_id=preset["request_id"])
-        if exists is None:
+        review = await find_one(session, ContentReview, request_id=preset["request_id"])
+        if review is None:
             reviewer = reviewers[index % len(reviewers)] if reviewers else None
             review = ContentReview(
                 organization_id=org_id,
@@ -930,7 +930,7 @@ async def seed_security(session, org_id, members) -> dict[str, object]:
             )
             session.add(review)
             await session.flush()
-            reviews.append(review)
+        reviews.append(review)
 
     policy_presets = [
         {
@@ -957,12 +957,12 @@ async def seed_security(session, org_id, members) -> dict[str, object]:
     ]
     policies: list[DataPolicy] = []
     for preset in policy_presets:
-        exists = await find_one(session, DataPolicy, name=preset["name"])
-        if exists is None:
+        policy = await find_one(session, DataPolicy, name=preset["name"])
+        if policy is None:
             policy = DataPolicy(**preset, organization_id=org_id, status="active")
             session.add(policy)
             await session.flush()
-            policies.append(policy)
+        policies.append(policy)
 
     report_presets = [
         {
@@ -987,8 +987,8 @@ async def seed_security(session, org_id, members) -> dict[str, object]:
     ]
     reports: list[RiskReport] = []
     for preset in report_presets:
-        exists = await find_one(session, RiskReport, report_name=preset["report_name"])
-        if exists is None:
+        report = await find_one(session, RiskReport, report_name=preset["report_name"])
+        if report is None:
             report = RiskReport(
                 **preset,
                 organization_id=org_id,
@@ -998,25 +998,33 @@ async def seed_security(session, org_id, members) -> dict[str, object]:
             )
             session.add(report)
             await session.flush()
-            reports.append(report)
+        reports.append(report)
 
     return {"guardrails": guardrails, "reviews": reviews, "policies": policies, "reports": reports}
 
 
 async def seed_system(session, org_id, members) -> dict[str, object]:
     """平台设置：品牌、通知渠道、告警规则、开放平台密钥。"""
-    brand = await session.execute(select(BrandSetting).limit(1))
+    # 品牌配置：登录页的 Logo、主色、页脚都读这里。
+    # logo_url 留空——登录页在图片加载失败时回落到文字方块，
+    # 不写指向不存在文件的路径。
+    brand = await session.execute(
+        select(BrandSetting).where(BrandSetting.organization_id.is_(None)).limit(1)
+    )
     brand_row = brand.scalars().first()
     if brand_row is None:
         brand_row = BrandSetting(
-            logo_url="/brand/logo.svg",
-            favicon_url="/brand/favicon.svg",
+            favicon_url="/favicon.svg",
             primary_color="#4f46e5",
             footer_text="企智搭 · 管理中枢",
             theme="auto",
         )
         session.add(brand_row)
-        await session.flush()
+    else:
+        brand_row.primary_color = brand_row.primary_color or "#4f46e5"
+        brand_row.footer_text = brand_row.footer_text or "企智搭 · 管理中枢"
+        brand_row.favicon_url = brand_row.favicon_url or "/favicon.svg"
+    await session.flush()
 
     channel_presets = [
         {
@@ -1081,8 +1089,8 @@ async def seed_system(session, org_id, members) -> dict[str, object]:
     ]
     rules: dict[str, AlertRule] = {}
     for preset in rule_presets:
-        exists = await find_one(session, AlertRule, name=preset["name"])
-        if exists is None:
+        rule = await find_one(session, AlertRule, name=preset["name"])
+        if rule is None:
             rule = AlertRule(**preset, organization_id=org_id, enabled=True)
             session.add(rule)
             await session.flush()
@@ -1093,8 +1101,8 @@ async def seed_system(session, org_id, members) -> dict[str, object]:
     creator = next(iter(members.values()), None)
     keys: list[ApiKey] = []
     for name in key_presets:
-        exists = await find_one(session, ApiKey, name=name)
-        if exists is None:
+        key = await find_one(session, ApiKey, name=name)
+        if key is None:
             key, _raw = await key_service.create_key(
                 {
                     "name": name,
@@ -1103,7 +1111,7 @@ async def seed_system(session, org_id, members) -> dict[str, object]:
                 },
                 created_by=creator.id if creator else None,
             )
-            keys.append(key)
+        keys.append(key)
     await session.flush()
 
     return {"brand": brand_row, "channels": channels, "rules": rules, "keys": keys}
@@ -1174,8 +1182,10 @@ async def seed_org_billing(session, org_id) -> dict[str, object]:
         plan = plans.get(plan_code) or await find_one(session, Plan, code=plan_code)
         if plan is None:
             continue
-        exists = await find_one(session, Subscription, plan_id=plan.id, status=payload["status"])
-        if exists is None:
+        subscription = await find_one(
+            session, Subscription, plan_id=plan.id, status=payload["status"]
+        )
+        if subscription is None:
             subscription = Subscription(
                 **payload,
                 plan_id=plan.id,
@@ -1183,7 +1193,7 @@ async def seed_org_billing(session, org_id) -> dict[str, object]:
             )
             session.add(subscription)
             await session.flush()
-            subscriptions.append(subscription)
+        subscriptions.append(subscription)
 
     invoices: list[Invoice] = []
     if subscriptions:
@@ -1313,8 +1323,8 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
     ]
     announcements: list[Announcement] = []
     for preset in announcement_presets:
-        exists = await find_one(session, Announcement, title=preset["title"])
-        if exists is None:
+        announcement = await find_one(session, Announcement, title=preset["title"])
+        if announcement is None:
             announcement = Announcement(
                 **preset,
                 organization_id=org_id,
@@ -1324,7 +1334,7 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
             )
             session.add(announcement)
             await session.flush()
-            announcements.append(announcement)
+        announcements.append(announcement)
 
     ticket_presets = [
         {
@@ -1376,8 +1386,8 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
     ]
     tickets: list[Ticket] = []
     for index, preset in enumerate(ticket_presets):
-        exists = await find_one(session, Ticket, ticket_no=preset["ticket_no"])
-        if exists is None:
+        ticket = await find_one(session, Ticket, ticket_no=preset["ticket_no"])
+        if ticket is None:
             requester = member_list[index % len(member_list)] if member_list else None
             assignee = member_list[(index + 1) % len(member_list)] if member_list else None
             ticket = Ticket(
@@ -1391,7 +1401,7 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
             )
             session.add(ticket)
             await session.flush()
-            tickets.append(ticket)
+        tickets.append(ticket)
 
     notification_presets = [
         ("alert", "critical", "错误率超过阈值", "主链路近 5 分钟错误率 6.2%，请关注。", False),
@@ -1417,8 +1427,8 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
     ]
     notifications: list[Notification] = []
     for index, (category, level, title, content, read) in enumerate(notification_presets):
-        exists = await find_one(session, Notification, title=title)
-        if exists is None:
+        notification = await find_one(session, Notification, title=title)
+        if notification is None:
             recipient = recipients[index] if index < len(recipients) else None
             notification = Notification(
                 organization_id=org_id,
@@ -1435,7 +1445,7 @@ async def seed_support(session, org_id, members) -> dict[str, object]:
             )
             session.add(notification)
             await session.flush()
-            notifications.append(notification)
+        notifications.append(notification)
 
     return {"announcements": announcements, "tickets": tickets, "notifications": notifications}
 
@@ -1705,8 +1715,8 @@ async def seed_audit(session, org_id, members, catalog) -> list[ChangeRequest]:
     ]
     requests: list[ChangeRequest] = []
     for preset in presets:
-        exists = await find_one(session, ChangeRequest, title=preset["title"])
-        if exists is None:
+        request = await find_one(session, ChangeRequest, title=preset["title"])
+        if request is None:
             request = ChangeRequest(
                 organization_id=org_id,
                 change_type=preset["change_type"],

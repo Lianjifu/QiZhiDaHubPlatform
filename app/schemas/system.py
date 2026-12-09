@@ -35,6 +35,21 @@ class BrandSettingRead(ORMBase):
     updated_at: datetime
 
 
+class PublicBrandRead(BaseModel):
+    """公开品牌信息。
+
+    登录页在拿到令牌之前就要渲染品牌，因此单独开一个只暴露展示字段的
+    契约：`custom_css` / `custom_js` / `extra` 不对外，避免把可执行内容
+    暴露给未认证的访客。
+    """
+
+    logo_url: str | None = None
+    favicon_url: str | None = None
+    primary_color: str | None = None
+    login_bg_url: str | None = None
+    footer_text: str | None = None
+
+
 # ---------------------------------------------------------------- 通知渠道
 class NotifyChannelCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)

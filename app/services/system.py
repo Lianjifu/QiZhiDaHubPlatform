@@ -18,6 +18,12 @@ def _single_page() -> PageParams:
     return PageParams(page=1, page_size=1)
 
 
+def _pick_brand(entities: list[BrandSetting]) -> BrandSetting:
+    """品牌配置取平台级那条（`organization_id` 为空），没有就退回第一条。"""
+    platform = [e for e in entities if e.organization_id is None]
+    return platform[0] if platform else entities[0]
+
+
 class BrandSettingService(CrudService[BrandSetting]):
     """品牌与界面定制。组织级单例。"""
 
@@ -28,9 +34,21 @@ class BrandSettingService(CrudService[BrandSetting]):
     async def get_current(self) -> BrandSetting:
         entities, _ = await self.repo.list(_single_page())
         if entities:
-            return entities[0]
+            return _pick_brand(entities)
         async with transaction(self.session):
             return await self.repo.create()
+
+    async def get_public(self) -> BrandSetting:
+        """平台级品牌配置。
+
+        登录页未认证时也要显示品牌，取平台级（`organization_id` 为空）的那条；
+        没有平台级记录时退回任意一条，保证登录页总能渲染出默认品牌。
+        """
+        entities, _ = await self.repo.list(PageParams(page=1, page_size=50))
+        if not entities:
+            async with transaction(self.session):
+                entities = [await self.repo.create()]
+        return _pick_brand(entities)
 
     async def update_current(self, data: dict) -> BrandSetting:
         setting = await self.get_current()
