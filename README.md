@@ -15,7 +15,7 @@
   <a href="#快速开始"><img alt="Quick Start" src="https://img.shields.io/badge/Quick%20Start-3%20min-6828d8?style=for-the-badge" /></a>
   <a href="#功能模块"><img alt="Domains" src="https://img.shields.io/badge/Domains-10%20Ready-f87818?style=for-the-badge" /></a>
   <a href="#技术架构"><img alt="Tables" src="https://img.shields.io/badge/Tables-38-0f766e?style=for-the-badge" /></a>
-  <a href="https://github.com/Lianjifu/QiZhiDaDaHubPlatform/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" /></a>
+  <a href="https://github.com/Lianjifu/QizhiDaHubPlatform/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" /></a>
 </p>
 
 <p align="center">
@@ -384,8 +384,8 @@ cd frontend && npm run lint && npm run typecheck && npm run build
 
 ## <img src="./docs/images/icons/heart-fill.svg" width="16" height="16" align="absmiddle" style="margin-right:6px;vertical-align:middle" alt=""> 贡献与社区
 
-- **问题反馈**：[Issue Tracker](https://github.com/Lianjifu/QiZhiDaDaHubPlatform/issues)
-- **功能建议**：[Discussions](https://github.com/Lianjifu/QiZhiDaDaHubPlatform/discussions)
+- **问题反馈**：[Issue Tracker](https://github.com/Lianjifu/QizhiDaHubPlatform/issues)
+- **功能建议**：[Discussions](https://github.com/Lianjifu/QizhiDaHubPlatform/discussions)
 - **代码贡献**：欢迎 PR；先读 [`docs/架构方案.md`](docs/架构方案.md) 与 [`docs/前端方案.md`](docs/前端方案.md)
 
 ### 开发约定
