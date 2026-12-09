@@ -40,12 +40,22 @@ export const useAuthStore = defineStore('auth', () => {
     organization.value = data.organization ?? null
   }
 
-  async function login(username: string, password: string): Promise<void> {
+  /**
+   * 登录。
+   *
+   * `persist` 为 false 时令牌只存 sessionStorage：关闭标签页即失效，
+   * 对应登录页的「在本设备保持登录状态」。
+   */
+  async function login(
+    username: string,
+    password: string,
+    persist = true,
+  ): Promise<void> {
     const data = await httpPost<{ access_token: string; refresh_token: string }>(
       '/auth/login',
       { username, password },
     )
-    setTokens(data.access_token, data.refresh_token)
+    setTokens(data.access_token, data.refresh_token, persist)
     await fetchProfile()
   }
 

@@ -34,17 +34,30 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  // 持久登录的令牌在 localStorage，会话级的在 sessionStorage
+  return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
 }
 
-export function setTokens(access: string, refresh?: string): void {
-  localStorage.setItem(TOKEN_KEY, access)
-  if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh)
+/**
+ * 写入令牌。
+ *
+ * `persist` 为 false 时只放 sessionStorage：关闭标签页即失效，
+ * 对应登录页的「在本设备保持登录状态」。
+ */
+export function setTokens(access: string, refresh?: string, persist = true): void {
+  const store = persist ? localStorage : sessionStorage
+  const other = persist ? sessionStorage : localStorage
+  other.removeItem(TOKEN_KEY)
+  other.removeItem(REFRESH_TOKEN_KEY)
+  store.setItem(TOKEN_KEY, access)
+  if (refresh) store.setItem(REFRESH_TOKEN_KEY, refresh)
 }
 
 export function clearTokens(): void {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(REFRESH_TOKEN_KEY)
+  for (const store of [localStorage, sessionStorage]) {
+    store.removeItem(TOKEN_KEY)
+    store.removeItem(REFRESH_TOKEN_KEY)
+  }
 }
 
 /** 登录失效时的回调，由 auth store 注册，避免请求层直接依赖路由。 */

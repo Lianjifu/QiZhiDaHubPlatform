@@ -51,6 +51,8 @@ from app.services.system import ApiKeyService
 
 DEFAULT_ORG_CODE = "demo"
 DEFAULT_DAYS = 30
+# 演示成员口令，与超管默认口令一致，登录页一键填入用
+DEFAULT_DEMO_PASSWORD = "Admin@123456"
 
 # 种子成员的登录名，--reset 时保留（其余成员视为走查残留）
 SEED_MEMBERS = {
@@ -363,12 +365,16 @@ async def seed_members(session, org_id, departments: dict[str, Department]) -> d
                 display_name=preset["display_name"],
                 job_title=preset["job_title"],
                 department_id=dept.id if dept else None,
-                password_hash=hash_password("DaHub@2024"),
+                # 演示成员统一用平台默认口令，登录页的「演示账号」一键填入
+                password_hash=hash_password(DEFAULT_DEMO_PASSWORD),
                 status="active",
                 is_super_admin=False,
             )
             session.add(member)
             await session.flush()
+        else:
+            # 统一演示口令：登录页的「演示账号」一键填入依赖这个口令
+            member.password_hash = hash_password(DEFAULT_DEMO_PASSWORD)
         # 角色绑定每次都补齐，保证 --reset 后不丢
         role = await find_one(session, Role, code=preset["role"])
         if role is not None:

@@ -9,6 +9,12 @@ export interface PublicBrand {
   footer_text: string | null
 }
 
+export interface DemoAccount {
+  username: string
+  display_name: string | null
+  role_label: string | null
+}
+
 /**
  * 拉取公开品牌配置。
  *
@@ -20,5 +26,20 @@ export async function fetchPublicBrand(): Promise<PublicBrand | null> {
     return await httpGetQuiet<PublicBrand>('/public/brand')
   } catch {
     return null
+  }
+}
+
+/**
+ * 拉取演示账号列表（仅开发环境）。
+ *
+ * 账号来自数据库里的真实成员，不含口令；失败时返回空数组，登录页不显示
+ * 「演示账号」区块。
+ */
+export async function fetchDemoAccounts(): Promise<DemoAccount[]> {
+  try {
+    const data = await httpGetQuiet<DemoAccount[]>('/public/demo-accounts')
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
   }
 }

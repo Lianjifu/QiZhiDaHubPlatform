@@ -2,17 +2,20 @@
 /**
  * 登录页。
  *
- * 左右分栏：左侧是品牌视觉面板（网格图案 + 靛紫光晕 + 能力点文案），
- * 右侧是登录卡片与页脚。整页限宽居中，图案铺满视口，避免超宽屏出现大片空旷。
+ * 版式参考企智搭家族登录页：左侧品牌叙事区（标识 → 主张 → 三条能力 →
+ * 数据指标），右侧工作台表单区（口令 → 登录 → 备用入口 → 演示账号 →
+ * 合规说明）。配色沿用 DaHub 自己的靛紫令牌。
  *
  * 品牌信息（Logo、主色、登录背景、页脚）来自公开接口 `/public/brand`，
- * 拉取失败时回落到内置默认，不影响登录。
+ * 演示账号来自 `/public/demo-accounts`；两者拉取失败都回落内置默认，
+ * 不影响登录。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { fetchPublicBrand } from '@/api/public'
+import { fetchDemoAccounts, fetchPublicBrand, type DemoAccount } from '@/api/public'
+import BrandMark from '@/components/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,30 +23,47 @@ const auth = useAuthStore()
 
 const form = reactive({ username: 'admin', password: '' })
 const loading = ref(false)
+/** 在本设备保持登录：令牌存 localStorage 还是 sessionStorage */
+const remember = ref(true)
 
-/** 左侧面板的能力点：对应平台已落地的功能域。 */
-const highlights = [
+/** 演示账号：来自数据库的成员列表，点击填入用户名 */
+const demoAccounts = ref<DemoAccount[]>([])
+/** 演示成员统一口令，与超管默认口令一致 */
+const DEMO_PASSWORD = 'Admin@123456'
+
+/** 左侧品牌叙事区的三条能力：对应平台已落地的功能域。 */
+const capabilities = [
   {
-    icon: 'Connection',
-    title: '模型接入与统一路由',
-    text: '厂商、凭证、模型目录与虚拟模型统一纳管，路由规则、重试降级与灰度发布一处配置',
+    index: '01',
+    title: '模型接入 · 统一路由',
+    text: '厂商、凭证、模型目录与虚拟模型统一纳管，路由规则、重试降级与灰度发布一处配置。',
   },
   {
-    icon: 'Odometer',
-    title: '流量配额与成本出账',
-    text: '限流规则、算力额度与缓存策略管住用量，用量记录、成本记录到发票出账逐笔可核',
+    index: '02',
+    title: '流量配额 · 成本出账',
+    text: '限流规则、算力额度与缓存策略管住用量，用量记录、成本记录到发票出账逐笔可核。',
   },
   {
-    icon: 'Lock',
-    title: '安全合规与变更审计',
-    text: '护栏规则、内容审核与数据合规策略拦截风险，路由、凭证与密钥的改动走审批并留痕',
+    index: '03',
+    title: '安全合规 · 变更审计',
+    text: '护栏规则、内容审核与数据合规策略拦截风险，路由、凭证与密钥的改动走审批并留痕。',
   },
 ]
 
-const tags = ['统一路由', '配额成本', '合规审计']
+/** 平台规模指标：都是仓库与代码里的真实数字。 */
+const stats = [
+  { value: '10', label: '业务域全覆盖' },
+  { value: '38', label: '核心数据表' },
+  { value: '68', label: '细粒度权限点' },
+]
 
-/** 页脚的安全提示图标（Element Plus 图标全局注册，这里按名字取） */
-const footerIcon = 'Lock' 
+/** 表单区底部的平台特性标签：都是已实现的能力，不做合规等级宣称。 */
+const traits = [
+  { icon: 'Lock', text: '统一身份认证' },
+  { icon: 'Key', text: '权限点隔离' },
+  { icon: 'Refresh', text: '变更管控' },
+  { icon: 'Document', text: '审计留痕' },
+]
 
 /** 品牌配置：接口失败时用内置默认。 */
 const brand = ref<{
@@ -63,7 +83,7 @@ const brand = ref<{
 const logoBroken = ref(false)
 
 const logoUrl = computed(() => brand.value.logo_url)
-const footerText = computed(() => brand.value.footer_text || '© 2026 企智搭 · 管理中枢')
+const footerText = computed(() => brand.value.footer_text || '企智搭 · 管理中枢')
 
 /** 品牌主色：没有配置就用默认靛紫；配置了就同步覆盖按钮各档色。 */
 const brandStyle = computed(() => {
@@ -107,7 +127,20 @@ onMounted(async () => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (link) link.href = brand.value.favicon_url
   }
+  demoAccounts.value = await fetchDemoAccounts()
 })
+
+/** 演示账号的角色说明：角色名与展示名相同时退回用户名，避免重复。 */
+function demoRoleHint(account: DemoAccount): string {
+  const role = account.role_label || '平台成员'
+  return role === account.display_name ? account.username : role
+}
+
+/** 演示账号一键填入。 */
+function fillDemoAccount(account: DemoAccount): void {
+  form.username = account.username
+  form.password = DEMO_PASSWORD
+}
 
 async function submit(): Promise<void> {
   if (!form.username || !form.password) {
@@ -116,7 +149,7 @@ async function submit(): Promise<void> {
   }
   loading.value = true
   try {
-    await auth.login(form.username, form.password)
+    await auth.login(form.username, form.password, remember.value)
     ElMessage.success('登录成功')
     const redirect = route.query.redirect as string | undefined
     await router.replace(redirect || '/overview/dashboard')
@@ -131,114 +164,127 @@ async function submit(): Promise<void> {
 <template>
   <div class="login-page" :style="brandStyle">
     <div class="login-frame">
-      <!-- 左侧：品牌视觉面板 -->
+      <!-- 左侧：品牌叙事区 -->
       <section class="login-visual" :class="{ 'has-bg': !!brand.login_bg_url }"
         :style="brand.login_bg_url ? { '--login-bg': `url(${brand.login_bg_url})` } : undefined">
         <div class="login-visual-inner">
           <div class="visual-brand">
-            <span class="visual-logo">
-              <img
-                v-if="logoUrl && !logoBroken"
-                class="visual-logo-img"
-                :src="logoUrl"
-                alt="企智搭 · 管理中枢"
-                @error="logoBroken = true"
-              />
-              <template v-else>企</template>
-            </span>
-            <span class="visual-brand-text">
-              <strong>企智搭 · 管理中枢</strong>
-              <span>QIZHIDA · AI 网关控制面</span>
+            <BrandMark v-if="!logoUrl || logoBroken" :size="56" sub="管理中枢" />
+            <span v-else class="visual-logo-img">
+              <img :src="logoUrl" alt="企智搭 · 管理中枢" @error="logoBroken = true" />
             </span>
           </div>
 
-          <h1 class="visual-title">AI 网关控制面</h1>
+          <p class="visual-kicker">让调用可控 · 成本可算 · 变更可审</p>
+
+          <h1 class="visual-title">
+            为模型接入而生的
+            <span class="visual-title-accent">企业级 AI 网关控制面</span>
+          </h1>
+
           <p class="visual-subtitle">
-            把模型接入、路由策略、流量配额与成本出账收进同一个控制面，让每一次调用可控、可核算、可追溯。
+            厂商接入、路由策略、流量配额与成本出账收进同一个控制面，让每一次调用可控、可核算、可追溯。
           </p>
 
-          <ul class="visual-highlights">
-            <li v-for="item in highlights" :key="item.title">
-              <span class="visual-highlight-icon">
-                <el-icon><component :is="item.icon" /></el-icon>
-              </span>
-              <span class="visual-highlight-text">
+          <ol class="visual-capabilities">
+            <li v-for="item in capabilities" :key="item.index">
+              <span class="visual-capability-index">{{ item.index }}</span>
+              <span class="visual-capability-body">
                 <strong>{{ item.title }}</strong>
                 <span>{{ item.text }}</span>
               </span>
             </li>
-          </ul>
+          </ol>
 
-          <div class="visual-tags">
-            <span v-for="tag in tags" :key="tag">{{ tag }}</span>
-          </div>
+          <dl class="visual-stats">
+            <div v-for="stat in stats" :key="stat.label">
+              <dt>{{ stat.value }}</dt>
+              <dd>{{ stat.label }}</dd>
+            </div>
+          </dl>
         </div>
       </section>
 
-      <!-- 右侧：登录卡片 + 页脚 -->
+      <!-- 右侧：工作台表单区 -->
       <section class="login-panel">
-        <div class="login-panel-main">
-          <div class="login-card saas-card">
-            <div class="login-brand">
-              <span class="login-logo">
-                <img
-                  v-if="logoUrl && !logoBroken"
-                  class="login-logo-img"
-                  :src="logoUrl"
-                  alt="企智搭 · 管理中枢"
-                  @error="logoBroken = true"
-                />
-                <template v-else>企</template>
-              </span>
-              <div>
-                <h1>企智搭 · 管理中枢</h1>
-                <p>AI 网关控制面与统一治理底座</p>
-              </div>
+        <div class="login-panel-inner">
+          <p class="login-kicker">CONTROL PLANE GATE</p>
+          <h2 class="login-title">登录控制台</h2>
+          <p class="login-desc">使用平台分配的企业账号继续，会话与关键变更全程留痕。</p>
+
+          <el-form class="login-form" label-position="top" @submit.prevent="submit">
+            <el-form-item label="账号">
+              <el-input
+                v-model="form.username"
+                size="large"
+                placeholder="请输入账号"
+                autocomplete="username"
+                clearable
+              />
+            </el-form-item>
+            <el-form-item label="密码">
+              <el-input
+                v-model="form.password"
+                size="large"
+                type="password"
+                placeholder="请输入密码"
+                autocomplete="current-password"
+                show-password
+                @keyup.enter="submit"
+              />
+            </el-form-item>
+
+            <div class="login-options">
+              <el-checkbox v-model="remember">在本设备保持登录</el-checkbox>
+              <span class="login-options-hint">忘记密码请联系管理员</span>
             </div>
 
-            <el-form label-position="top" @submit.prevent="submit">
-              <el-form-item label="账号">
-                <el-input
-                  v-model="form.username"
-                  size="large"
-                  placeholder="请输入账号"
-                  autocomplete="username"
-                  clearable
-                />
-              </el-form-item>
-              <el-form-item label="密码">
-                <el-input
-                  v-model="form.password"
-                  size="large"
-                  type="password"
-                  placeholder="请输入密码"
-                  autocomplete="current-password"
-                  show-password
-                  @keyup.enter="submit"
-                />
-              </el-form-item>
-              <el-button
-                type="primary"
-                size="large"
-                class="login-submit"
-                :loading="loading"
-                @click="submit"
+            <el-button
+              type="primary"
+              size="large"
+              class="login-submit"
+              :loading="loading"
+              @click="submit"
+            >
+              登录控制台
+            </el-button>
+          </el-form>
+
+          <div v-if="demoAccounts.length" class="login-demo">
+            <p class="login-demo-title">演示账号</p>
+            <div class="login-demo-grid">
+              <button
+                v-for="account in demoAccounts.slice(0, 2)"
+                :key="account.username"
+                type="button"
+                class="login-demo-card"
+                @click="fillDemoAccount(account)"
               >
-                登 录
-              </el-button>
-            </el-form>
-
-            <p class="login-tip">默认账号 admin / Admin@123456</p>
+                <span class="login-demo-name">{{ account.display_name || account.username }}</span>
+                <span class="login-demo-role">{{ demoRoleHint(account) }}</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <footer class="login-footer">
-          <span class="login-footer-safe">
-            <el-icon><component :is="footerIcon" /></el-icon>
-            数据加密传输 · 统一身份认证
-          </span>
-          <span class="login-footer-copy">{{ footerText }}</span>
-        </footer>
+          <p class="login-terms">
+            登录即表示您已阅读并同意平台按最小权限与审计留痕策略处理本次登录。
+          </p>
+
+          <div class="login-traits">
+            <span v-for="trait in traits" :key="trait.text" class="login-trait">
+              <el-icon><component :is="trait.icon" /></el-icon>
+              {{ trait.text }}
+            </span>
+          </div>
+
+          <footer class="login-footer">
+            <span class="login-footer-safe">
+              <el-icon><component :is="'Lock'" /></el-icon>
+              数据加密传输 · 统一身份认证
+            </span>
+            <span class="login-footer-copy">{{ footerText }}</span>
+          </footer>
+        </div>
       </section>
     </div>
   </div>
@@ -247,8 +293,8 @@ async function submit(): Promise<void> {
 <style scoped>
 /* ---------------------------------------------------------- 页面骨架 */
 .login-page {
-  --login-frame: 1600px;
-  --login-hero: 620px;
+  /* 左：品牌叙事区 60%，右：工作台表单区 40% */
+  --login-split: 3fr 2fr;
   min-height: 100vh;
   display: flex;
   justify-content: center;
@@ -264,18 +310,13 @@ async function submit(): Promise<void> {
   pointer-events: none;
   background-image:
     radial-gradient(
-      760px 520px at calc(50% - var(--login-frame) / 2 + 140px) 6%,
+      760px 520px at 16% 6%,
       color-mix(in srgb, var(--brand) 14%, transparent),
       transparent 70%
     ),
     radial-gradient(
-      640px 420px at calc(50% - var(--login-frame) / 2 + 520px) 86%,
+      640px 420px at 32% 86%,
       color-mix(in srgb, var(--purple) 12%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      720px 560px at calc(50% + var(--login-frame) / 2 - 220px) 18%,
-      color-mix(in srgb, var(--brand) 10%, transparent),
       transparent 72%
     ),
     linear-gradient(
@@ -291,27 +332,25 @@ async function submit(): Promise<void> {
   background-size:
     100% 100%,
     100% 100%,
-    100% 100%,
     32px 32px,
     32px 32px;
 }
 
-/* 内容限宽居中，超宽屏两侧留出背景区 */
+/* 两栏铺满视口：左侧品牌区吃掉剩余宽度，右侧表单区一直顶到屏幕右边缘 */
 .login-frame {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: var(--login-frame);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(560px, 640px);
+  grid-template-columns: var(--login-split);
 }
 
-/* ---------------------------------------------------------- 左侧视觉面板 */
+/* ---------------------------------------------------------- 左侧品牌叙事区 */
 .login-visual {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   padding: var(--space-8);
 }
 /* 配了登录背景图时，用底色压一层再叠图，保证文字可读 */
@@ -328,232 +367,268 @@ async function submit(): Promise<void> {
 .login-visual-inner {
   position: relative;
   z-index: 1;
-  max-width: var(--login-hero);
+  max-width: 640px;
   width: 100%;
   text-align: left;
 }
 .visual-brand {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
-}
-.visual-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--brand) 0%, var(--purple) 100%);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
-  font-weight: 650;
-  overflow: hidden;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 28%, transparent);
+  margin-bottom: var(--space-8);
 }
 .visual-logo-img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.visual-logo-img img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.visual-brand-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.3;
-}
-.visual-brand-text strong {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--text);
-}
-.visual-brand-text span {
-  font-size: 11px;
-  letter-spacing: 0.08em;
+/* 小标签：字距拉开，全大写或短句 */
+.visual-kicker {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
 }
 .visual-title {
-  margin: 0;
-  font-size: clamp(30px, 2.4vw, 46px);
-  text-align: left;
-  line-height: 1.25;
+  margin: var(--space-5) 0 0;
+  font-size: clamp(30px, 2.6vw, 42px);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
-.visual-subtitle {
-  margin: var(--space-3) 0 0;
-  font-size: clamp(13px, 0.95vw, 15px);
-  line-height: 1.7;
-  color: var(--text-secondary);
-  max-width: 42ch;
-  text-align: left;
-}
-.visual-highlights {
-  list-style: none;
-  margin: var(--space-6) 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.visual-highlights li {
-  display: flex;
-  align-items: flex-start;
-  /* 左对齐版式：图标在左，文案在右 */
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: var(--space-3);
-}
-.visual-highlight-icon {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
+/* 第二行用品牌色，是整页的视觉锚点 */
+.visual-title-accent {
+  display: block;
+  margin-top: 6px;
   color: var(--brand);
-  background: var(--brand-light);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 22%, transparent);
 }
-.visual-highlight-text {
+.visual-subtitle {
+  margin: var(--space-6) 0 0;
+  max-width: 42ch;
+  font-size: clamp(13px, 0.95vw, 15px);
+  line-height: 2;
+  color: var(--text-secondary);
+}
+/* 三条能力：编号 + 标题 + 说明 */
+.visual-capabilities {
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.5;
-  text-align: left;
+  gap: var(--space-5);
 }
-.visual-highlight-text strong {
-  font-size: 13.5px;
+.visual-capabilities li {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+.visual-capability-index {
+  padding-top: 2px;
+  font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--brand);
+}
+.visual-capability-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.visual-capability-body strong {
+  font-size: 15px;
   font-weight: 600;
   color: var(--text);
 }
-.visual-highlight-text span {
-  font-size: 12.5px;
+.visual-capability-body span {
+  font-size: 13px;
+  line-height: 1.7;
   color: var(--text-muted);
 }
-.visual-tags {
+/* 底部指标 */
+.visual-stats {
+  margin: var(--space-8) 0 0;
   display: flex;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  margin-top: var(--space-6);
+  gap: var(--space-8);
 }
-.visual-tags span {
-  padding: 3px 10px;
-  border-radius: var(--radius-full);
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  background: color-mix(in srgb, var(--surface-1) 70%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
+.visual-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.visual-stats dt {
+  font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.visual-stats dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
-/* ---------------------------------------------------------- 右侧登录区 */
+/* ---------------------------------------------------------- 右侧工作台表单区 */
 .login-panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--space-8) var(--space-8) var(--space-6);
-  /* 不铺底色，让网格背景贯穿左右 */
-  background: transparent;
+  justify-content: center;
+  padding: var(--space-8) var(--space-8);
+  background: var(--bg);
   /* 与左栏之间的竖线分隔 */
   border-left: 1px solid var(--border);
 }
-/* 卡片在剩余空间里垂直居中，页脚永远贴底 */
-.login-panel-main {
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-.login-card {
+.login-panel-inner {
   width: 100%;
-  max-width: 520px;
-  padding: var(--space-8);
-  /* 卡片要盖住身后的网格线，保证表单可读 */
-  background: color-mix(in srgb, var(--surface-1) 96%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--card-shadow);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  max-width: 400px;
+  margin: 0 auto;
 }
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-7);
+/* 表单在栏内水平居中：stretch 会把子元素撑到容器宽，需要 auto 外边距收回 */
+.login-panel > .login-panel-inner {
+  align-self: center;
 }
-.login-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--brand) 0%, var(--purple) 100%);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
-  font-weight: 650;
-  overflow: hidden;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 28%, transparent);
-}
-.login-logo-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.login-brand h1 {
+.login-kicker {
   margin: 0;
-  font-size: 20px;
-  font-weight: 650;
+  font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--text-muted);
+}
+.login-title {
+  margin: var(--space-3) 0 0;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--text);
 }
-.login-brand p {
-  margin: 5px 0 0;
+.login-desc {
+  margin: var(--space-3) 0 0;
   font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+.login-form {
+  margin-top: var(--space-7);
+}
+.login-form :deep(.el-form-item) {
+  margin-bottom: var(--space-5);
+}
+.login-form :deep(.el-form-item__label) {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+/* 保持登录 + 找回指引 */
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.login-options :deep(.el-checkbox__label) {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.login-options-hint {
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 .login-submit {
   width: 100%;
-  height: 52px;
-  font-size: 16px;
-  font-weight: 600;
-}
-/* 输入框与表单块放大，卡片体量更饱满 */
-.login-card :deep(.el-input__wrapper) {
-  height: 52px;
-}
-.login-card :deep(.el-input__inner) {
+  height: 48px;
   font-size: 15px;
-}
-.login-card :deep(.el-form-item__label) {
-  font-size: 13.5px;
   font-weight: 600;
 }
-.login-card :deep(.el-form-item) {
-  margin-bottom: var(--space-6);
+/* 演示账号 */
+.login-demo {
+  margin-top: var(--space-7);
 }
-.login-tip {
-  margin: var(--space-6) 0 0;
-  text-align: center;
-  font-size: 12.5px;
+.login-demo-title {
+  margin: 0 0 var(--space-3);
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
+}
+.login-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.login-demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.login-demo-card:hover {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--border));
+  box-shadow: 0 0 0 3px var(--brand-light);
+}
+.login-demo-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.login-demo-role {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.login-terms {
+  margin: var(--space-6) 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+/* 平台特性标签 */
+.login-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.login-trait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
 }
 
 /* 页脚：安全说明 + 品牌版权 */
 .login-footer {
-  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 .login-footer-safe {
@@ -582,25 +657,28 @@ async function submit(): Promise<void> {
   .visual-brand {
     margin-bottom: 0;
   }
+  .visual-kicker,
   .visual-title,
   .visual-subtitle,
-  .visual-highlights,
-  .visual-tags {
+  .visual-capabilities,
+  .visual-stats {
     display: none;
   }
   .login-panel {
     border-left: none;
     border-top: 1px solid var(--border);
-    padding: var(--space-5) var(--space-4) var(--space-6);
+    padding: var(--space-6) var(--space-4);
   }
-  .login-card {
+  .login-panel-inner {
     max-width: 420px;
+  }
+  .login-title {
+    font-size: 28px;
   }
   .login-footer {
     flex-direction: column;
     align-items: center;
     gap: var(--space-2);
-    text-align: center;
   }
   .login-footer-copy {
     text-align: center;

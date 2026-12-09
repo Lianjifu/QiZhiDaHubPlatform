@@ -34,11 +34,28 @@ describe('auth store', () => {
     const auth = useAuthStore()
     await auth.login('admin', 'Admin@123456')
 
-    expect(setTokens).toHaveBeenCalledWith('a', 'r')
+    // 默认持久化：令牌写 localStorage
+    expect(setTokens).toHaveBeenCalledWith('a', 'r', true)
     expect(auth.member?.username).toBe('admin')
     expect(auth.permissions).toEqual(['overview:read'])
     expect(auth.isSuperAdmin).toBe(true)
     expect(auth.displayName).toBe('超管')
+  })
+
+  it('不勾选保持登录时令牌按会话级存储', async () => {
+    httpPost.mockResolvedValue({ access_token: 'a', refresh_token: 'r' })
+    httpGet.mockResolvedValue({
+      member: { id: 'm1', username: 'admin', display_name: '超管', status: 'active' },
+      roles: [],
+      permissions: [],
+      is_super_admin: false,
+      organization: null,
+    })
+
+    const auth = useAuthStore()
+    await auth.login('admin', 'Admin@123456', false)
+
+    expect(setTokens).toHaveBeenCalledWith('a', 'r', false)
   })
 
   it('登出时调用后端并清空会话', async () => {

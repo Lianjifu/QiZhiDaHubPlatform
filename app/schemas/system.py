@@ -50,6 +50,14 @@ class PublicBrandRead(BaseModel):
     footer_text: str | None = None
 
 
+class DemoAccountRead(BaseModel):
+    """演示账号。开发环境用，方便快速切换角色体验控制台。"""
+
+    username: str
+    display_name: str | None = None
+    role_label: str | None = None
+
+
 # ---------------------------------------------------------------- 通知渠道
 class NotifyChannelCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
