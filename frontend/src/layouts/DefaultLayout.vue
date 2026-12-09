@@ -9,6 +9,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MENU } from '@/router/menu'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { hasPermission } from '@/utils/permission'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -22,7 +23,8 @@ const auth = useAuthStore()
 const unread = ref(0)
 
 
-const visibleMenu = computed(() =>
+/** 有权限的分组；hidden 的分组不在侧边栏展示，入口由账号菜单承载。 */
+const permittedMenu = computed(() =>
   MENU.map((group) => ({
     ...group,
     children: (group.children ?? []).filter(
@@ -30,6 +32,39 @@ const visibleMenu = computed(() =>
     ),
   })).filter((group) => group.children.length > 0),
 )
+
+const visibleMenu = computed(() => permittedMenu.value.filter((group) => !group.hidden))
+
+/** 平台设置：收进账号菜单，不占用侧边栏。 */
+const platformSettings = computed(() =>
+  permittedMenu.value.find((group) => group.path === '/system'),
+)
+
+/** 平台设置二级菜单的展开状态（点击父项可固定展开）。 */
+const settingsOpen = ref(false)
+
+/** 账号菜单浮层的开关。 */
+const accountMenuVisible = ref(false)
+
+function closeAccountMenu(): void {
+  accountMenuVisible.value = false
+  settingsOpen.value = false
+}
+
+function toggleThemeFromMenu(): void {
+  closeAccountMenu()
+  app.toggleTheme()
+}
+
+function openChangePasswordFromMenu(): void {
+  closeAccountMenu()
+  openChangePassword()
+}
+
+async function gotoSettings(path: string): Promise<void> {
+  closeAccountMenu()
+  await goto(path)
+}
 
 /** 窄屏（≤1023px）走抽屉式侧边栏。 */
 const isMobile = ref(false)
@@ -60,7 +95,7 @@ const searchOpen = ref(false)
 const keyword = ref('')
 
 const searchIndex = computed(() =>
-  visibleMenu.value.flatMap((group) =>
+  permittedMenu.value.flatMap((group) =>
     group.children.map((child) => ({
       title: child.title,
       group: group.title,
@@ -174,6 +209,7 @@ async function submitPassword(): Promise<void> {
 }
 
 async function handleLogout(): Promise<void> {
+  closeAccountMenu()
   try {
     await ElMessageBox.confirm('确认退出登录吗？', '退出登录', {
       type: 'warning',
@@ -218,7 +254,7 @@ function closeDrawerOnNavigate(): void {
           <el-icon><component :is="isMobile ? 'Menu' : 'Fold'" /></el-icon>
         </button>
         <RouterLink to="/overview/dashboard" class="brand">
-          <span class="brand-logo">企</span>
+          <BrandLogo :size="28" />
           <span v-show="!app.collapsed || isMobile" class="brand-name">管理中枢</span>
         </RouterLink>
       </div>
@@ -304,25 +340,70 @@ function closeDrawerOnNavigate(): void {
         </nav>
 
         <!-- 账号入口：侧栏底部 -->
-        <el-dropdown trigger="click" placement="top-start">
-          <button class="user-trigger" type="button">
-            <span class="user-avatar">{{ auth.displayName.slice(0, 1) }}</span>
-            <span v-show="!app.collapsed" class="user-info">
-              <span class="user-name">{{ auth.displayName }}</span>
-              <span class="user-meta">{{ accountMeta }}</span>
-            </span>
-            <el-icon v-show="!app.collapsed" class="user-chevron"><ArrowDown /></el-icon>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="app.toggleTheme()">
-                {{ app.isDark ? '浅色模式' : '深色模式' }}
-              </el-dropdown-item>
-              <el-dropdown-item @click="openChangePassword">修改密码</el-dropdown-item>
-              <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
+        <el-popover
+          v-model:visible="accountMenuVisible"
+          placement="top-start"
+          :width="228"
+          trigger="click"
+          popper-class="account-popper"
+        >
+          <template #reference>
+            <button class="user-trigger" type="button">
+              <span class="user-avatar">{{ auth.displayName.slice(0, 1) }}</span>
+              <span v-show="!app.collapsed" class="user-info">
+                <span class="user-name">{{ auth.displayName }}</span>
+                <span class="user-meta">{{ accountMeta }}</span>
+              </span>
+              <el-icon v-show="!app.collapsed" class="user-chevron"><ArrowDown /></el-icon>
+            </button>
           </template>
-        </el-dropdown>
+          <div class="account-menu">
+            <button
+              class="account-menu-item"
+              type="button"
+              @click="toggleThemeFromMenu"
+            >
+              {{ app.isDark ? '浅色模式' : '深色模式' }}
+            </button>
+
+            <div v-if="platformSettings" class="account-menu-group">
+              <button
+                class="account-menu-item account-menu-parent"
+                type="button"
+                :aria-expanded="settingsOpen"
+                @click="settingsOpen = !settingsOpen"
+              >
+                <span>平台设置</span>
+                <el-icon class="account-menu-arrow" :class="{ 'is-open': settingsOpen }">
+                  <ArrowRight />
+                </el-icon>
+              </button>
+              <div v-show="settingsOpen" class="account-submenu">
+                <button
+                  v-for="child in platformSettings.children"
+                  :key="child.path"
+                  class="account-submenu-item"
+                  type="button"
+                  @click="gotoSettings(child.path)"
+                >
+                  {{ child.title }}
+                </button>
+              </div>
+            </div>
+
+            <button
+              class="account-menu-item"
+              type="button"
+              @click="openChangePasswordFromMenu"
+            >
+              修改密码
+            </button>
+            <div class="account-menu-divider" />
+            <button class="account-menu-item" type="button" @click="handleLogout">
+              退出登录
+            </button>
+          </div>
+        </el-popover>
       </aside>
 
       <!-- 移动端抽屉遮罩 -->
@@ -409,18 +490,6 @@ function closeDrawerOnNavigate(): void {
   align-items: center;
   gap: var(--space-2);
   text-decoration: none;
-}
-.brand-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-md);
-  background: var(--brand);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
 }
 .brand-name {
   font-size: 14.5px;
@@ -560,16 +629,15 @@ function closeDrawerOnNavigate(): void {
   padding: 0 var(--space-2) var(--space-2);
   border: none;
   background: transparent;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: color 0.12s var(--ease);
 }
 .nav-group-title:hover {
-  color: var(--text-secondary);
+  color: var(--text);
 }
 .nav-group-chevron {
   margin-left: auto;
@@ -694,6 +762,75 @@ function closeDrawerOnNavigate(): void {
 .user-chevron {
   color: var(--text-muted);
   flex: none;
+}
+
+/* ------------------------------------------------- 账号菜单 */
+.account-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.account-menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.account-menu-arrow {
+  font-size: 12px;
+  color: var(--text-muted);
+  transition: transform 0.15s var(--ease);
+}
+.account-menu-arrow.is-open {
+  transform: rotate(90deg);
+}
+.account-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+.account-submenu-item {
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.account-submenu-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.account-menu-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--border);
 }
 
 /* ---------------------------------------------------------- 内容区 */

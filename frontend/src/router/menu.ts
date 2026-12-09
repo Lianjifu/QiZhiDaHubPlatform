@@ -7,6 +7,8 @@ export interface MenuNode {
   icon?: string
   /** 需要的权限点；空表示登录即可见 */
   permission?: string
+  /** 不在侧边栏展示，入口由别处承载（如账号菜单）；路由照常生成 */
+  hidden?: boolean
   component?: Component
   children?: MenuNode[]
 }
@@ -259,6 +261,7 @@ export const MENU: MenuNode[] = [
     path: '/system',
     title: '平台设置',
     icon: 'Setting',
+    hidden: true,
     children: [
       {
         path: '/system/brand',
